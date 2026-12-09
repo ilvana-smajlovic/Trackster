@@ -1,61 +1,61 @@
-# Trackster recommendation system
+# Trackster sistem preporuke
 
-Trackster recommends movies and TV shows in two places in the mobile app:
+Trackster preporučuje filmove i serije na dva mjesta u mobilnoj aplikaciji:
 
-| Where | What it shows | Method | API |
+| Gdje | Šta prikazuje | Metoda | API |
 |---|---|---|---|
-| Home screen, **For you** | Titles picked for the logged-in user, each with a reason | Collaborative filtering (user-based), with genre and popularity fallbacks | `GET /Media/ForYou?count=10` |
-| Title screen, **More like this** | Titles similar to the one being viewed | Content-based (shared genres and tags) | `GET /Media/Recommendations/{id}?count=10` |
+| Početni ekran, **Za tebe** | Naslovi odabrani za prijavljenog korisnika, svaki sa razlogom | Kolaborativno filtriranje (user-based), uz rezervne preporuke po žanru i popularnosti | `GET /Media/ForYou?count=10` |
+| Ekran naslova, **Slični naslovi** | Naslovi slični onom koji se gleda | Content-based (zajednički žanrovi i tagovi) | `GET /Media/Recommendations/{id}?count=10` |
 
-Both only return titles that are visible in the app (not `Hidden` or `Draft`). The code is in `Trackster/Trackster.Services/RecommendationService.cs` (For you) and `MediaService.GetRecommendations` in `Trackster/Trackster.Services/MediaService.cs` (More like this).
+Oba vraćaju samo naslove koji su vidljivi u aplikaciji (ne `Hidden` ili `Draft`). Kod je u `Trackster/Trackster.Services/RecommendationService.cs` (Za tebe) i u `MediaService.GetRecommendations` u `Trackster/Trackster.Services/MediaService.cs` (Slični naslovi).
 
-## 1. For you (collaborative filtering)
+## 1. Za tebe (kolaborativno filtriranje/collaborative filtering)
 
-### Data it learns from
+### Podaci iz kojih uči
 
-The recommender doesn't need the user to rate anything. It reads everything users already do in the app and turns each user–title pair into one score from 0 to 1:
+Korisnik ne mora ništa posebno ocjenjivati. Sistem čita ono što korisnici već rade u aplikaciji i svaki par korisnik–naslov pretvara u jednu ocjenu od 0 do 1:
 
-| What the user did | Score |
+| Šta je korisnik uradio | Ocjena |
 |---|---|
-| Reviewed it with a rating (1–10) | rating / 10 |
-| Added it to favourites | 1.0 |
-| Finished watching it (watchlist or watch statistics) | 0.75 + up to 0.15 for time spent watching |
-| Is watching it | 0.65 |
-| Only planning to watch it | 0.55 |
+| Napisao recenziju sa ocjenom (1–10) | ocjena / 10 |
+| Dodao naslov u omiljene | 1.0 |
+| Završio gledanje (lista za gledanje ili statistika gledanja) | 0.75 + do 0.15 za vrijeme gledanja |
+| Trenutno gleda | 0.65 |
+| Samo planira gledati | 0.55 |
 
-The strongest signal wins: a rating counts over a favourite, a favourite over watching. Time spent watching adds a small bonus on a log scale (about +0.05 for a 2-hour film, +0.10 for 10 hours, at most +0.15). A title with a score of 0.6 or more counts as **enjoyed**.
+Važi najjači signal: ocjena ima prednost nad omiljenim, a omiljeno nad gledanjem. Vrijeme gledanja dodaje mali bonus na logaritamskoj skali (oko +0.05 za film od 2 sata, +0.10 za 10 sati, najviše +0.15). Naslov sa ocjenom 0.6 ili više smatra se **svidjelim**.
 
-The user's **favourite genres** (Profile → Favourite genres) are also used, to boost and fill the list.
+Koriste se i korisnikovi **omiljeni žanrovi** (Profil → Omiljeni žanrovi), za pojačavanje i dopunu liste.
 
-### Steps
+### Koraci
 
-1. **Load feedback.** Build the score table above for every user from reviews, favourites, both watchlists and watch statistics. Each entry also remembers when the user last did something with that title.
-2. **Find similar users.** Compare the logged-in user with every other user using **cosine similarity** on centred scores (score − 0.5). Centring means that both liking or both disliking a title counts as agreeing, while one liking and the other disliking it counts against. The logged-in user's scores are weighted by **recency**: activity from today counts fully, and older activity fades towards half weight (`0.5 + 0.5·e^(−days/180)`). Recent activity therefore says more about the user's current taste. Only users with a positive similarity are kept, at most the 30 most similar.
-3. **Collect candidates.** Every title that these similar users enjoyed and that the logged-in user hasn't interacted with yet becomes a candidate.
-4. **Rank.** Each candidate gets `Σ similarity × their score` over the similar users who enjoyed it. Titles in one of the user's favourite genres get a 25% boost. Ties go to the higher-rated title. The predicted score shown with it is the similarity-weighted average of those users' scores.
-5. **Explain.** For each pick, the recommender looks for the user's own enjoyed title that the same similar users liked most (favouring recent ones). That title becomes the reason: "Because you rated *Inception* 9/10", "Because you watched…", "Because you added … to your favorites" or "Because … is on your watchlist". If there is no such title, the reason is "N users with taste like yours enjoyed this".
-6. **Fill the list.** If there aren't enough picks from similar users (for example a new user, or a user with unusual taste):
-   - **Top genre:** the genre of the titles the user liked most (weighted by score and recency), plus the favourite genres. The most popular titles in that genre are added with "Because you mostly watch *Drama*" or "Because you like *Drama*".
-   - **Popular:** the rest are the titles the most users enjoyed, favourite genres first. They show "Because you like *genre*" or "Popular with Trackster users".
+1. **Učitavanje podataka.** Za svakog korisnika se pravi gornja tabela ocjena iz recenzija, omiljenih, obje liste za gledanje i statistike gledanja. Svaki zapis pamti i kada je korisnik posljednji put nešto uradio sa tim naslovom.
+2. **Pronalaženje sličnih korisnika.** Prijavljeni korisnik se poredi sa svim ostalima pomoću **kosinusne sličnosti** nad centriranim ocjenama (ocjena − 0.5). Centriranje znači da se računa kao slaganje i kada se obojici naslov svidio i kada se obojici nije svidio, a kao neslaganje kada se jednom svidio, a drugom nije. Ocjene prijavljenog korisnika se ponderišu po **svježini**: današnja aktivnost se računa u potpunosti, a starija postepeno pada prema pola težine (`0.5 + 0.5·e^(−dani/180)`). Tako novija aktivnost više govori o korisnikovom trenutnom ukusu. Zadržavaju se samo korisnici sa pozitivnom sličnošću, najviše 30 najsličnijih.
+3. **Prikupljanje kandidata.** Svaki naslov koji se svidio tim sličnim korisnicima, a sa kojim prijavljeni korisnik još nije imao nikakvu aktivnost, postaje kandidat.
+4. **Rangiranje.** Svaki kandidat dobija `Σ sličnost × njihova ocjena` po sličnim korisnicima kojima se svidio. Naslovi u nekom od korisnikovih omiljenih žanrova dobijaju 25% više. Kod jednakih vrijednosti prednost ima naslov sa višom ocjenom. Predviđena ocjena uz preporuku je prosjek ocjena tih korisnika, ponderisan sličnošću.
+5. **Objašnjenje.** Za svaku preporuku sistem traži korisnikov vlastiti naslov koji mu se svidio, a koji se najviše svidio istim sličnim korisnicima (uz prednost novijim). Taj naslov postaje razlog: "Jer si ocijenio/la *Inception* sa 9/10", "Jer si gledao/la …", "Jer je … među tvojim omiljenim" ili "Jer ti je … na listi za gledanje". Ako takvog naslova nema, razlog je "Svidjelo se korisnicima sličnog ukusa: N".
+6. **Dopuna liste.** Ako od sličnih korisnika nema dovoljno preporuka (na primjer kod novog korisnika ili korisnika neobičnog ukusa):
+   - **Najgledaniji žanr:** žanr naslova koji su se korisniku najviše svidjeli (ponderisano ocjenom i svježinom), uz omiljene žanrove. Dodaju se najpopularniji naslovi u tom žanru, sa razlogom "Jer najviše gledaš žanr *Drama*" ili "Jer voliš žanr *Drama*".
+   - **Popularno:** ostatak čine naslovi koji su se svidjeli najvećem broju korisnika, prvo oni iz omiljenih žanrova. Prikazuju "Jer voliš žanr *žanr*" ili "Popularno među korisnicima Trackstera".
 
-Titles the user has already rated, favourited, watched or put on a watchlist are never recommended. A brand-new user with no activity still gets a list, from their favourite genres and from what is popular.
+Naslovi koje je korisnik već ocijenio, dodao u omiljene, gledao ili stavio na listu za gledanje nikad se ne preporučuju. I potpuno novi korisnik bez ikakve aktivnosti dobija listu, iz svojih omiljenih žanrova i iz onoga što je popularno.
 
-### Example
+### Primjer
 
-User A rated *Inception* 9/10 and *Interstellar* 10/10. User B rated both highly too and also favourited *Oppenheimer*. User C liked *Barbie* but nothing A liked. A and B have a high similarity, and A and C have none. A's "For you" list therefore starts with *Oppenheimer*, with the reason "Because you rated Interstellar 10/10".
+Korisnik A je ocijenio *Inception* sa 9/10 i *Interstellar* sa 10/10. Korisnik B je oba također visoko ocijenio i uz to dodao *Oppenheimer* u omiljene. Korisniku C se svidio *Barbie*, ali ništa od onoga što se svidjelo korisniku A. A i B imaju visoku sličnost, a A i C nikakvu. Zato lista "Za tebe" korisnika A počinje sa *Oppenheimer*, uz razlog "Jer si ocijenio/la Interstellar sa 10/10".
 
-## 2. More like this (content-based)
+## 2. Slični naslovi (content-based)
 
-On a title's page, similar titles are ranked by what they share with it:
+Na stranici naslova slični naslovi se rangiraju po onome što dijele sa njim:
 
-- **similarity** = shared genres + 2 × shared tags. Tags ("heist", "time travel") are more specific than genres, so they count double.
-- Ties are broken by **popularity** (favourites + watchlist entries + approved reviews), then by rating.
+- **sličnost** = zajednički žanrovi + 2 × zajednički tagovi. Tagovi ("heist", "time travel") su precizniji od žanrova, pa se računaju dvostruko.
+- Kod jednake sličnosti odlučuje **popularnost** (omiljeni + unosi na listama za gledanje + odobrene recenzije), a zatim ocjena.
 
-Titles that share nothing are left out. Each card shows the shared genres and tags as the reason.
+Naslovi koji nemaju ništa zajedničko se izostavljaju. Svaka kartica kao razlog prikazuje zajedničke žanrove i tagove.
 
-## 3. How it appears in the app
+## 3. Kako se prikazuje u aplikaciji
 
-- **For you** is a horizontal list on the mobile home screen. Each card shows the poster, the title and the reason. Reasons are sent as codes (`because_rated`, `similar_users`, `top_genre`, …) together with the title, rating or genre they refer to. The app writes the sentence in the selected language (English or Bosnian).
-- **More like this** is at the bottom of a title's screen, with the shared genres and tags under each poster.
+- **Za tebe** je horizontalna lista na početnom ekranu mobilne aplikacije. Svaka kartica prikazuje poster, naslov i razlog. Razlozi se šalju kao kodovi (`because_rated`, `similar_users`, `top_genre`, …), zajedno sa naslovom, ocjenom ili žanrom na koji se odnose. Aplikacija rečenicu piše na odabranom jeziku (engleski ili bosanski).
+- **Slični naslovi** su na dnu ekrana naslova, sa zajedničkim žanrovima i tagovima ispod svakog postera.
 
-Rating, favouriting, watching or adding a title to a watchlist changes the next "For you" list. There is no training step, because the list is computed from the current data on every request.
+Ocjenjivanje, dodavanje u omiljene, gledanje ili dodavanje naslova na listu za gledanje mijenja sljedeću listu "Za tebe". Nema faze treniranja, jer se lista pri svakom zahtjevu računa iz trenutnih podataka.
