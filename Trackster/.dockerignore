@@ -28,3 +28,10 @@ README.md
 !.git/config
 !.git/packed-refs
 !.git/refs/heads/**
+# Local data that must not end up in an image
+**/logs
+**/keys
+**/media_images
+**/profile_pictures
+**/*.log
+UI

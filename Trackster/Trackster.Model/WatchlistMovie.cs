@@ -1,14 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Trackster.Model
 {
-    public class WatchlistMovie
+    public class WatchlistMovie : IWatchlistEntry
     {
         [Key]
         public int watclist_movie_id { get; set; }
@@ -22,7 +17,6 @@ namespace Trackster.Model
         public int movie_id { get; set; }
 
         public string watch_state { get; set; }
-        public int? rating { get; set; }
         public DateTime added_at { get; set; }
     }
 }

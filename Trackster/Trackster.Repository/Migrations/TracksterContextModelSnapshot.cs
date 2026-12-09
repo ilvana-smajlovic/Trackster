@@ -22,6 +22,21 @@ namespace Trackster.Repository.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("GenresUserPreferences", b =>
+                {
+                    b.Property<int>("UserPreferencespreference_id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("preferred_genresgenre_id")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserPreferencespreference_id", "preferred_genresgenre_id");
+
+                    b.HasIndex("preferred_genresgenre_id");
+
+                    b.ToTable("UserPreferredGenres", (string)null);
+                });
+
             modelBuilder.Entity("Trackster.Model.CrewRoles", b =>
                 {
                     b.Property<int>("crew_role_id")
@@ -37,6 +52,73 @@ namespace Trackster.Repository.Migrations
                     b.HasKey("crew_role_id");
 
                     b.ToTable("CrewRoles");
+                });
+
+            modelBuilder.Entity("Trackster.Model.DeviceTokens", b =>
+                {
+                    b.Property<int>("device_token_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("device_token_id"));
+
+                    b.Property<string>("token")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("updated_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("user_id")
+                        .HasColumnType("int");
+
+                    b.HasKey("device_token_id");
+
+                    b.HasIndex("token")
+                        .IsUnique();
+
+                    b.HasIndex("user_id");
+
+                    b.ToTable("DeviceTokens");
+                });
+
+            modelBuilder.Entity("Trackster.Model.Genders", b =>
+                {
+                    b.Property<int>("gender_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("gender_id"));
+
+                    b.Property<string>("gender_name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("gender_id");
+
+                    b.HasIndex("gender_name")
+                        .IsUnique();
+
+                    b.ToTable("Genders");
+
+                    b.HasData(
+                        new
+                        {
+                            gender_id = 1,
+                            gender_name = "Female"
+                        },
+                        new
+                        {
+                            gender_id = 2,
+                            gender_name = "Male"
+                        },
+                        new
+                        {
+                            gender_id = 3,
+                            gender_name = "Other"
+                        });
                 });
 
             modelBuilder.Entity("Trackster.Model.GenreMedia", b =>
@@ -70,16 +152,11 @@ namespace Trackster.Repository.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("genre_id"));
 
-                    b.Property<int?>("UserPreferencespreference_id")
-                        .HasColumnType("int");
-
                     b.Property<string>("genre_name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("genre_id");
-
-                    b.HasIndex("UserPreferencespreference_id");
 
                     b.ToTable("Genres");
                 });
@@ -112,11 +189,20 @@ namespace Trackster.Repository.Migrations
                     b.Property<string>("backdrop")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("deleted_at")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("description")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("is_deleted")
+                        .HasColumnType("bit");
+
                     b.Property<int>("language_id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("media_status_id")
                         .HasColumnType("int");
 
                     b.Property<string>("picture")
@@ -128,15 +214,10 @@ namespace Trackster.Repository.Migrations
                     b.Property<DateTime>("release_date")
                         .HasColumnType("datetime2");
 
-                    b.Property<bool?>("state")
-                        .HasColumnType("bit");
-
                     b.Property<string>("state_machine")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("streaming_service_id")
                         .HasColumnType("int");
@@ -146,12 +227,13 @@ namespace Trackster.Repository.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("trailerUrl")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("media_id");
 
                     b.HasIndex("language_id");
+
+                    b.HasIndex("media_status_id");
 
                     b.HasIndex("streaming_service_id");
 
@@ -169,7 +251,7 @@ namespace Trackster.Repository.Migrations
                     b.Property<string>("character_name")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("crew_role_id")
+                    b.Property<int?>("crew_role_id")
                         .HasColumnType("int");
 
                     b.Property<int>("media_id")
@@ -178,16 +260,13 @@ namespace Trackster.Repository.Migrations
                     b.Property<int>("person_id")
                         .HasColumnType("int");
 
-                    b.Property<int>("role_id")
-                        .HasColumnType("int");
-
                     b.HasKey("mediapersonrole_id");
+
+                    b.HasIndex("crew_role_id");
 
                     b.HasIndex("media_id");
 
                     b.HasIndex("person_id");
-
-                    b.HasIndex("role_id");
 
                     b.ToTable("MediaPersonRole");
                 });
@@ -219,9 +298,82 @@ namespace Trackster.Repository.Migrations
 
                     b.HasIndex("media_id");
 
-                    b.HasIndex("user_id");
+                    b.HasIndex("user_id", "media_id")
+                        .IsUnique();
 
                     b.ToTable("MediaStatistics");
+                });
+
+            modelBuilder.Entity("Trackster.Model.MediaStatuses", b =>
+                {
+                    b.Property<int>("media_status_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("media_status_id"));
+
+                    b.Property<string>("status_name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("media_status_id");
+
+                    b.HasIndex("status_name")
+                        .IsUnique();
+
+                    b.ToTable("MediaStatuses");
+
+                    b.HasData(
+                        new
+                        {
+                            media_status_id = 1,
+                            status_name = "Released"
+                        },
+                        new
+                        {
+                            media_status_id = 2,
+                            status_name = "Upcoming"
+                        },
+                        new
+                        {
+                            media_status_id = 3,
+                            status_name = "In production"
+                        },
+                        new
+                        {
+                            media_status_id = 4,
+                            status_name = "Ongoing"
+                        },
+                        new
+                        {
+                            media_status_id = 5,
+                            status_name = "Ended"
+                        });
+                });
+
+            modelBuilder.Entity("Trackster.Model.MediaTags", b =>
+                {
+                    b.Property<int>("media_tag_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("media_tag_id"));
+
+                    b.Property<int>("media_id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("tag_id")
+                        .HasColumnType("int");
+
+                    b.HasKey("media_tag_id");
+
+                    b.HasIndex("tag_id");
+
+                    b.HasIndex("media_id", "tag_id")
+                        .IsUnique();
+
+                    b.ToTable("MediaTags");
                 });
 
             modelBuilder.Entity("Trackster.Model.Movies", b =>
@@ -245,6 +397,148 @@ namespace Trackster.Repository.Migrations
                     b.ToTable("Movies");
                 });
 
+            modelBuilder.Entity("Trackster.Model.News", b =>
+                {
+                    b.Property<int>("news_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("news_id"));
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("image_url")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("published_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("summary")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("summary_bs")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("title_bs")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("url")
+                        .IsRequired()
+                        .HasMaxLength(850)
+                        .HasColumnType("nvarchar(850)");
+
+                    b.HasKey("news_id");
+
+                    b.HasIndex("published_at");
+
+                    b.HasIndex("url")
+                        .IsUnique();
+
+                    b.ToTable("News");
+                });
+
+            modelBuilder.Entity("Trackster.Model.NotificationSettings", b =>
+                {
+                    b.Property<int>("notification_setting_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("notification_setting_id"));
+
+                    b.Property<bool>("email_enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("notification_type_id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("push_enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("user_id")
+                        .HasColumnType("int");
+
+                    b.HasKey("notification_setting_id");
+
+                    b.HasIndex("notification_type_id");
+
+                    b.HasIndex("user_id", "notification_type_id")
+                        .IsUnique();
+
+                    b.ToTable("NotificationSettings");
+                });
+
+            modelBuilder.Entity("Trackster.Model.NotificationTypes", b =>
+                {
+                    b.Property<int>("notification_type_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("notification_type_id"));
+
+                    b.Property<string>("code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("notification_type_id");
+
+                    b.HasIndex("code")
+                        .IsUnique();
+
+                    b.ToTable("NotificationTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            notification_type_id = 1,
+                            code = "news"
+                        },
+                        new
+                        {
+                            notification_type_id = 2,
+                            code = "new_follower"
+                        },
+                        new
+                        {
+                            notification_type_id = 3,
+                            code = "review_liked"
+                        },
+                        new
+                        {
+                            notification_type_id = 4,
+                            code = "review_approved"
+                        },
+                        new
+                        {
+                            notification_type_id = 5,
+                            code = "review_rejected"
+                        },
+                        new
+                        {
+                            notification_type_id = 6,
+                            code = "watchlist_release"
+                        },
+                        new
+                        {
+                            notification_type_id = 7,
+                            code = "password_changed"
+                        });
+                });
+
             modelBuilder.Entity("Trackster.Model.Notifications", b =>
                 {
                     b.Property<int>("notification_id")
@@ -253,16 +547,27 @@ namespace Trackster.Repository.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("notification_id"));
 
+                    b.Property<int?>("from_user_id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("in_app")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("isSent")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("is_read")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("media_id")
+                        .HasColumnType("int");
 
                     b.Property<string>("message")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("notification_type")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("notification_type_id")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("scheduled_time")
                         .HasColumnType("datetime2");
@@ -279,9 +584,52 @@ namespace Trackster.Repository.Migrations
 
                     b.HasKey("notification_id");
 
-                    b.HasIndex("user_id");
+                    b.HasIndex("from_user_id");
+
+                    b.HasIndex("media_id");
+
+                    b.HasIndex("notification_type_id");
+
+                    b.HasIndex("user_id", "notification_type_id", "media_id");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("Trackster.Model.PasswordResetCodes", b =>
+                {
+                    b.Property<int>("password_reset_code_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("password_reset_code_id"));
+
+                    b.Property<string>("code_hash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("code_salt")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("expires_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("failed_attempts")
+                        .HasColumnType("int");
+
+                    b.Property<int>("user_id")
+                        .HasColumnType("int");
+
+                    b.HasKey("password_reset_code_id");
+
+                    b.HasIndex("user_id");
+
+                    b.ToTable("PasswordResetCodes");
                 });
 
             modelBuilder.Entity("Trackster.Model.People", b =>
@@ -299,9 +647,14 @@ namespace Trackster.Repository.Migrations
                     b.Property<DateTime>("birthday")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("gender")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<DateTime?>("deleted_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("gender_id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("is_deleted")
+                        .HasColumnType("bit");
 
                     b.Property<string>("last_name")
                         .IsRequired()
@@ -316,7 +669,77 @@ namespace Trackster.Repository.Migrations
 
                     b.HasKey("person_id");
 
+                    b.HasIndex("gender_id");
+
                     b.ToTable("People");
+                });
+
+            modelBuilder.Entity("Trackster.Model.ReviewReactions", b =>
+                {
+                    b.Property<int>("review_reaction_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("review_reaction_id"));
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("is_like")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("review_id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("user_id")
+                        .HasColumnType("int");
+
+                    b.HasKey("review_reaction_id");
+
+                    b.HasIndex("user_id");
+
+                    b.HasIndex("review_id", "user_id")
+                        .IsUnique();
+
+                    b.ToTable("ReviewReactions");
+                });
+
+            modelBuilder.Entity("Trackster.Model.ReviewStatuses", b =>
+                {
+                    b.Property<int>("review_status_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("review_status_id"));
+
+                    b.Property<string>("status_name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("review_status_id");
+
+                    b.HasIndex("status_name")
+                        .IsUnique();
+
+                    b.ToTable("ReviewStatuses");
+
+                    b.HasData(
+                        new
+                        {
+                            review_status_id = 1,
+                            status_name = "Pending"
+                        },
+                        new
+                        {
+                            review_status_id = 2,
+                            status_name = "Approved"
+                        },
+                        new
+                        {
+                            review_status_id = 3,
+                            status_name = "Rejected"
+                        });
                 });
 
             modelBuilder.Entity("Trackster.Model.Reviews", b =>
@@ -330,17 +753,27 @@ namespace Trackster.Repository.Migrations
                     b.Property<DateTime>("created_at")
                         .HasColumnType("datetime2");
 
-                    b.Property<bool?>("isApproved")
-                        .HasColumnType("bit");
-
                     b.Property<int>("media_id")
                         .HasColumnType("int");
 
                     b.Property<int>("rating")
                         .HasColumnType("int");
 
+                    b.Property<string>("rejection_reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("review_status_id")
+                        .HasColumnType("int");
+
                     b.Property<string>("review_text")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("reviewed_at")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("reviewed_by_user_id")
+                        .HasColumnType("int");
 
                     b.Property<int>("user_id")
                         .HasColumnType("int");
@@ -349,26 +782,13 @@ namespace Trackster.Repository.Migrations
 
                     b.HasIndex("media_id");
 
+                    b.HasIndex("review_status_id");
+
+                    b.HasIndex("reviewed_by_user_id");
+
                     b.HasIndex("user_id");
 
                     b.ToTable("Reviews");
-                });
-
-            modelBuilder.Entity("Trackster.Model.Roles", b =>
-                {
-                    b.Property<int>("role_id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("role_id"));
-
-                    b.Property<string>("role_name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("role_id");
-
-                    b.ToTable("Roles");
                 });
 
             modelBuilder.Entity("Trackster.Model.StreamingServices", b =>
@@ -417,6 +837,27 @@ namespace Trackster.Repository.Migrations
                     b.HasIndex("media_id");
 
                     b.ToTable("TVShows");
+                });
+
+            modelBuilder.Entity("Trackster.Model.Tags", b =>
+                {
+                    b.Property<int>("tag_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("tag_id"));
+
+                    b.Property<string>("name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("tag_id");
+
+                    b.HasIndex("name")
+                        .IsUnique();
+
+                    b.ToTable("Tags");
                 });
 
             modelBuilder.Entity("Trackster.Model.Tokens", b =>
@@ -506,7 +947,8 @@ namespace Trackster.Repository.Migrations
 
                     b.HasKey("preference_id");
 
-                    b.HasIndex("user_id");
+                    b.HasIndex("user_id")
+                        .IsUnique();
 
                     b.ToTable("UserPreferences");
                 });
@@ -519,50 +961,13 @@ namespace Trackster.Repository.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("user_role_id"));
 
-                    b.Property<DateTime>("changed_at")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("role_id")
-                        .HasColumnType("int");
-
-                    b.Property<int>("user_id")
-                        .HasColumnType("int");
-
-                    b.HasKey("user_role_id");
-
-                    b.HasIndex("role_id");
-
-                    b.HasIndex("user_id");
-
-                    b.ToTable("UserRoles");
-                });
-
-            modelBuilder.Entity("Trackster.Model.UserSessions", b =>
-                {
-                    b.Property<int>("session_id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("session_id"));
-
-                    b.Property<string>("ip_address")
+                    b.Property<string>("user_role_name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime>("login_time")
-                        .HasColumnType("datetime2");
+                    b.HasKey("user_role_id");
 
-                    b.Property<DateTime>("logout_time")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("user_id")
-                        .HasColumnType("int");
-
-                    b.HasKey("session_id");
-
-                    b.HasIndex("user_id");
-
-                    b.ToTable("UserSessions");
+                    b.ToTable("UserRoles");
                 });
 
             modelBuilder.Entity("Trackster.Model.Users", b =>
@@ -574,15 +979,24 @@ namespace Trackster.Repository.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("user_id"));
 
                     b.Property<string>("bio")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime?>("created_at")
+                    b.Property<DateTime?>("birth_date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("created_at")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("email")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("gender_id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("language")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
 
                     b.Property<string>("password_hash")
                         .IsRequired()
@@ -593,20 +1007,23 @@ namespace Trackster.Repository.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("profile_picture")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("role_id")
-                        .HasColumnType("int");
-
-                    b.Property<bool?>("status")
+                    b.Property<bool>("status")
                         .HasColumnType("bit");
+
+                    b.Property<int>("user_role_id")
+                        .HasColumnType("int");
 
                     b.Property<string>("username")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("user_id");
+
+                    b.HasIndex("gender_id");
+
+                    b.HasIndex("user_role_id");
 
                     b.ToTable("Users");
                 });
@@ -623,9 +1040,6 @@ namespace Trackster.Repository.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("movie_id")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("rating")
                         .HasColumnType("int");
 
                     b.Property<int>("user_id")
@@ -655,9 +1069,6 @@ namespace Trackster.Repository.Migrations
                     b.Property<DateTime>("added_at")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("rating")
-                        .HasColumnType("int");
-
                     b.Property<int>("tvshow_id")
                         .HasColumnType("int");
 
@@ -677,18 +1088,44 @@ namespace Trackster.Repository.Migrations
                     b.ToTable("WatchlistTVShow");
                 });
 
+            modelBuilder.Entity("GenresUserPreferences", b =>
+                {
+                    b.HasOne("Trackster.Model.UserPreferences", null)
+                        .WithMany()
+                        .HasForeignKey("UserPreferencespreference_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Trackster.Model.Genres", null)
+                        .WithMany()
+                        .HasForeignKey("preferred_genresgenre_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Trackster.Model.DeviceTokens", b =>
+                {
+                    b.HasOne("Trackster.Model.Users", "user")
+                        .WithMany()
+                        .HasForeignKey("user_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("user");
+                });
+
             modelBuilder.Entity("Trackster.Model.GenreMedia", b =>
                 {
                     b.HasOne("Trackster.Model.Genres", "genre")
                         .WithMany()
                         .HasForeignKey("genre_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.Media", "media")
                         .WithMany()
                         .HasForeignKey("media_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("genre");
@@ -696,50 +1133,50 @@ namespace Trackster.Repository.Migrations
                     b.Navigation("media");
                 });
 
-            modelBuilder.Entity("Trackster.Model.Genres", b =>
-                {
-                    b.HasOne("Trackster.Model.UserPreferences", null)
-                        .WithMany("preferred_genres")
-                        .HasForeignKey("UserPreferencespreference_id");
-                });
-
             modelBuilder.Entity("Trackster.Model.Media", b =>
                 {
                     b.HasOne("Trackster.Model.Languages", "language")
                         .WithMany()
                         .HasForeignKey("language_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Trackster.Model.MediaStatuses", "media_status")
+                        .WithMany()
+                        .HasForeignKey("media_status_id")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.StreamingServices", "streaming_service")
                         .WithMany()
                         .HasForeignKey("streaming_service_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("language");
+
+                    b.Navigation("media_status");
 
                     b.Navigation("streaming_service");
                 });
 
             modelBuilder.Entity("Trackster.Model.MediaPersonCrewRole", b =>
                 {
+                    b.HasOne("Trackster.Model.CrewRoles", "crew_role")
+                        .WithMany()
+                        .HasForeignKey("crew_role_id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Trackster.Model.Media", "media")
                         .WithMany()
                         .HasForeignKey("media_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.People", "person")
                         .WithMany()
                         .HasForeignKey("person_id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Trackster.Model.CrewRoles", "crew_role")
-                        .WithMany()
-                        .HasForeignKey("role_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("crew_role");
@@ -754,13 +1191,13 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Media", "media")
                         .WithMany()
                         .HasForeignKey("media_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("media");
@@ -768,24 +1205,125 @@ namespace Trackster.Repository.Migrations
                     b.Navigation("user");
                 });
 
+            modelBuilder.Entity("Trackster.Model.MediaTags", b =>
+                {
+                    b.HasOne("Trackster.Model.Media", "media")
+                        .WithMany()
+                        .HasForeignKey("media_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Trackster.Model.Tags", "tag")
+                        .WithMany()
+                        .HasForeignKey("tag_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("media");
+
+                    b.Navigation("tag");
+                });
+
             modelBuilder.Entity("Trackster.Model.Movies", b =>
                 {
                     b.HasOne("Trackster.Model.Media", "media")
                         .WithMany()
                         .HasForeignKey("media_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("media");
                 });
 
+            modelBuilder.Entity("Trackster.Model.NotificationSettings", b =>
+                {
+                    b.HasOne("Trackster.Model.NotificationTypes", "notification_type")
+                        .WithMany()
+                        .HasForeignKey("notification_type_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Trackster.Model.Users", "user")
+                        .WithMany()
+                        .HasForeignKey("user_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("notification_type");
+
+                    b.Navigation("user");
+                });
+
             modelBuilder.Entity("Trackster.Model.Notifications", b =>
+                {
+                    b.HasOne("Trackster.Model.Users", "from_user")
+                        .WithMany()
+                        .HasForeignKey("from_user_id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Trackster.Model.Media", "media")
+                        .WithMany()
+                        .HasForeignKey("media_id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Trackster.Model.NotificationTypes", "notification_type")
+                        .WithMany()
+                        .HasForeignKey("notification_type_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Trackster.Model.Users", "user")
+                        .WithMany()
+                        .HasForeignKey("user_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("from_user");
+
+                    b.Navigation("media");
+
+                    b.Navigation("notification_type");
+
+                    b.Navigation("user");
+                });
+
+            modelBuilder.Entity("Trackster.Model.PasswordResetCodes", b =>
                 {
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("user");
+                });
+
+            modelBuilder.Entity("Trackster.Model.People", b =>
+                {
+                    b.HasOne("Trackster.Model.Genders", "gender")
+                        .WithMany()
+                        .HasForeignKey("gender_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("gender");
+                });
+
+            modelBuilder.Entity("Trackster.Model.ReviewReactions", b =>
+                {
+                    b.HasOne("Trackster.Model.Reviews", "review")
+                        .WithMany()
+                        .HasForeignKey("review_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Trackster.Model.Users", "user")
+                        .WithMany()
+                        .HasForeignKey("user_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("review");
 
                     b.Navigation("user");
                 });
@@ -795,16 +1333,31 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Media", "media")
                         .WithMany()
                         .HasForeignKey("media_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("Trackster.Model.ReviewStatuses", "review_status")
+                        .WithMany()
+                        .HasForeignKey("review_status_id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Trackster.Model.Users", "reviewed_by")
+                        .WithMany()
+                        .HasForeignKey("reviewed_by_user_id")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("media");
+
+                    b.Navigation("review_status");
+
+                    b.Navigation("reviewed_by");
 
                     b.Navigation("user");
                 });
@@ -814,7 +1367,7 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Media", "media")
                         .WithMany()
                         .HasForeignKey("media_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("media");
@@ -825,7 +1378,7 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("user");
@@ -836,13 +1389,13 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Media", "media")
                         .WithMany()
                         .HasForeignKey("media_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("media");
@@ -855,13 +1408,13 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Users", "followed_user")
                         .WithMany()
                         .HasForeignKey("followed_user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.Users", "follower")
                         .WithMany()
                         .HasForeignKey("follower_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("followed_user");
@@ -874,46 +1427,28 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("user");
                 });
 
-            modelBuilder.Entity("Trackster.Model.UserRoles", b =>
+            modelBuilder.Entity("Trackster.Model.Users", b =>
                 {
-                    b.HasOne("Trackster.Model.Roles", "role")
-                        .WithMany("user_roles")
-                        .HasForeignKey("role_id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Trackster.Model.Users", null)
-                        .WithMany("user_roles")
-                        .HasForeignKey("role_id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Trackster.Model.Users", "user")
+                    b.HasOne("Trackster.Model.Genders", "gender")
                         .WithMany()
-                        .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("gender_id")
+                        .OnDelete(DeleteBehavior.NoAction);
 
-                    b.Navigation("role");
-
-                    b.Navigation("user");
-                });
-
-            modelBuilder.Entity("Trackster.Model.UserSessions", b =>
-                {
-                    b.HasOne("Trackster.Model.Users", "user")
+                    b.HasOne("Trackster.Model.UserRoles", "user_role")
                         .WithMany()
-                        .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("user_role_id")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.Navigation("user");
+                    b.Navigation("gender");
+
+                    b.Navigation("user_role");
                 });
 
             modelBuilder.Entity("Trackster.Model.WatchlistMovie", b =>
@@ -921,13 +1456,13 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.Movies", "movie")
                         .WithMany()
                         .HasForeignKey("movie_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("movie");
@@ -940,33 +1475,18 @@ namespace Trackster.Repository.Migrations
                     b.HasOne("Trackster.Model.TVShows", "tvshow")
                         .WithMany()
                         .HasForeignKey("tvshow_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Trackster.Model.Users", "user")
                         .WithMany()
                         .HasForeignKey("user_id")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("tvshow");
 
                     b.Navigation("user");
-                });
-
-            modelBuilder.Entity("Trackster.Model.Roles", b =>
-                {
-                    b.Navigation("user_roles");
-                });
-
-            modelBuilder.Entity("Trackster.Model.UserPreferences", b =>
-                {
-                    b.Navigation("preferred_genres");
-                });
-
-            modelBuilder.Entity("Trackster.Model.Users", b =>
-                {
-                    b.Navigation("user_roles");
                 });
 #pragma warning restore 612, 618
         }

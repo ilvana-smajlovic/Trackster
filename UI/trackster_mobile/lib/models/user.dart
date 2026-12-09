@@ -1,9 +1,10 @@
-import 'package:trackster_mobile/models/role.dart';
+import 'package:trackster_mobile/models/user_role.dart';
+import 'package:trackster_mobile/models/gender.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'user.g.dart';
 
-@JsonSerializable()
+@JsonSerializable(explicitToJson: true)
 class User {
   int? user_id;
   String? username;
@@ -14,8 +15,14 @@ class User {
   String? profile_picture;
   DateTime? created_at;
   int? role_id;
-  Role? user_role;
+
+  @JsonKey(name: 'user_roles')
+  List<UserRole>? user_roles;
+
   bool? status;
+  DateTime? birth_date;
+  int? gender_id;
+  Gender? gender;
 
   User({
     this.user_id,
@@ -27,8 +34,11 @@ class User {
     this.profile_picture,
     this.created_at,
     this.role_id,
-    this.user_role,
+    this.user_roles,
     this.status,
+    this.birth_date,
+    this.gender_id,
+    this.gender,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
@@ -38,7 +48,7 @@ class User {
   String toString() {
     return 'User(user_id: $user_id, username: $username, email: $email, '
         'bio: $bio, profile_picture: $profile_picture, created_at: $created_at, '
-        'user_roles: $user_role, status: $status)';
+        'user_roles: $user_roles, status: $status)';
   }
 
   @override

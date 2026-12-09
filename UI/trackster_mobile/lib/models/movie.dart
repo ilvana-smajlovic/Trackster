@@ -7,9 +7,10 @@ part 'movie.g.dart';
 class Movie {
   int? movie_id;
   Media? media;
+  int? media_id;
   int? runtime;
 
-  Movie({this.movie_id, this.media, this.runtime});
+  Movie({this.movie_id, this.media_id, this.media, this.runtime});
 
   factory Movie.fromJson(Map<String, dynamic> json) => _$MovieFromJson(json);
   Map<String, dynamic> toJson() => _$MovieToJson(this);
@@ -23,4 +24,9 @@ class Movie {
 
   @override
   int get hashCode => movie_id.hashCode;
+
+  @override
+  String toString() {
+    return 'Movie{id: $movie_id, media_id: $media_id, media: $media, runtime: $runtime}';
+  }
 }

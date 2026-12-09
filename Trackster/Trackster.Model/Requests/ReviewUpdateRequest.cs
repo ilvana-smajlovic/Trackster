@@ -1,20 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Trackster.Model.Requests
 {
     public class ReviewUpdateRequest
     {
-        public int review_id { get; set; }
-        public int user_id { get; set; }
-        public int media_id { get; set; }
+        [Range(1, 10, ErrorMessage = "Rating must be between 1 and 10")]
         public int rating { get; set; }
+        [StringLength(2000, ErrorMessage = "The review can be at most 2000 characters")]
         public string? review_text { get; set; }
-        public bool? isApproved { get; set; }
-        public DateTime created_at { get; set; }
     }
 }

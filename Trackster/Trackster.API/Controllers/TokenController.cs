@@ -1,16 +1,18 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Trackster.Model;
+using Trackster.Model.Dtos;
 using Trackster.Model.Requests;
 using Trackster.Model.SearchObjects;
-using Trackster.Model;
 using Trackster.Services;
 
 namespace Trackster.API.Controllers
 {
-    public class TokenController : BaseCRUDController<Tokens, TokenSearchObject, TokenInsertRequest, TokenUpdateRequest>
+    // Login sessions, so only admins may see or change them
+    [Authorize(Roles = Roles.Admin)]
+    public class TokenController : BaseCRUDController<Tokens, TokenDto, TokenSearchObject, TokenInsertRequest, TokenUpdateRequest>
     {
-        protected ITokenService _service;
         public TokenController(ITokenService service) : base(service)
-        { 
+        {
         }
     }
 }

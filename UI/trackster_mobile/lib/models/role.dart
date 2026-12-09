@@ -4,7 +4,10 @@ part 'role.g.dart';
 
 @JsonSerializable()
 class Role {
+  @JsonKey(name: 'crew_role_id')
   int? role_id;
+
+  @JsonKey(name: 'crew_role_name')
   String? role_name;
 
   Role({this.role_id, this.role_name});

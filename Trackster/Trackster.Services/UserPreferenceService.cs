@@ -1,110 +1,104 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
+using Trackster.Model;
 using Trackster.Model.Requests;
 using Trackster.Model.SearchObjects;
-using Trackster.Model;
-using MapsterMapper;
 using Trackster.Repository;
-using Microsoft.EntityFrameworkCore;
 
 namespace Trackster.Services
 {
     public class UserPreferenceService : BaseCRUDService<UserPreferences, UserPreferenceSearchObject, UserPreferenceInsertRequest, UserPreferenceUpdateRequest>, IUserPreferenceService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
+        public const int MaxGenres = 10;
 
         public UserPreferenceService(TracksterContext context, IMapper mapper) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
         }
 
-        public virtual PagedResult<UserPreferences> GetList(UserPreferenceSearchObject searchObject)
+        public override IQueryable<UserPreferences> AddFilter(UserPreferenceSearchObject search, IQueryable<UserPreferences> query)
         {
-            List<UserPreferences> result = new List<UserPreferences>();
-
-            var query = Context.UserPreferences.AsQueryable();
-
-            if (searchObject?.preference_id != null)
-            {
-                query = query.Where(x => x.preference_id == searchObject.preference_id);
-            }
-
-            if (searchObject?.user_id != null)
-            {
-                query = query.Where(x => x.user_id == searchObject.user_id).Include(x => x.user);
-            }
-
-            int count = query.Count();
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
-            {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
-            }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<UserPreferences> response = new PagedResult<UserPreferences>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            query = query.Include(p => p.preferred_genres);
+            if (search?.preference_id != null) query = query.Where(x => x.preference_id == search.preference_id);
+            if (search?.user_id != null) query = query.Where(x => x.user_id == search.user_id);
+            return query.OrderBy(x => x.preference_id);
         }
 
-        public UserPreferences Insert(UserPreferenceInsertRequest request)
+        // At most MaxGenres, so not paged
+        public Task<List<Genres>> GetMyGenres(int userId)
         {
-            UserPreferences preference = new UserPreferences();
-            Mapper.Map(request, preference);
+            return Context.UserPreferences
+                .Where(p => p.user_id == userId)
+                .SelectMany(p => p.preferred_genres)
+                .OrderBy(g => g.genre_name)
+                .ToListAsync();
+        }
 
+        public async Task<List<Genres>> SetMyGenres(int userId, List<int> genreIds)
+        {
+            var preference = await Context.UserPreferences.Include(p => p.preferred_genres)
+                .FirstOrDefaultAsync(p => p.user_id == userId);
+            if (preference == null)
+            {
+                preference = new UserPreferences { user_id = userId };
+                Context.UserPreferences.Add(preference);
+            }
+            await SetGenres(preference, genreIds);
+            await Context.SaveChangesAsync();
+            return await GetMyGenres(userId);
+        }
+
+        public override async Task<UserPreferences> Insert(UserPreferenceInsertRequest request)
+        {
+            if (!await Context.Users.AnyAsync(u => u.user_id == request.user_id))
+            {
+                throw new UserException("User not found");
+            }
+            if (await Context.UserPreferences.AnyAsync(p => p.user_id == request.user_id))
+            {
+                throw new UserException("This user already has preferences; change them instead");
+            }
+            var preference = new UserPreferences { user_id = request.user_id };
+            await SetGenres(preference, request.genre_ids);
             Context.UserPreferences.Add(preference);
-            Context.SaveChanges();
-
+            await Context.SaveChangesAsync();
             return preference;
         }
 
-        public UserPreferences GetById(int id)
+        public override async Task<UserPreferences> Update(int id, UserPreferenceUpdateRequest request)
         {
-            var preference = Context.UserPreferences.Where(m => m.preference_id == id).FirstOrDefault();
-            if (preference == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
+            var preference = await Context.UserPreferences.Include(p => p.preferred_genres)
+                .FirstOrDefaultAsync(p => p.preference_id == id)
+                ?? throw new NotFoundException("Preferences not found");
+            await SetGenres(preference, request.genre_ids);
+            await Context.SaveChangesAsync();
             return preference;
         }
 
-        public UserPreferences Update(UserPreferenceUpdateRequest request)
+        public override async Task<UserPreferences> Delete(int id)
         {
-            var preference = Context.UserPreferences.Find(request.preference_id);
-            if (preference == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, preference);
-            Context.UserPreferences.Update(preference);
-            Context.SaveChanges();
-
-            return preference;
-        }
-
-        public UserPreferences Delete(int id)
-        {
-            var preference = Context.UserPreferences.Find(id);
-            if (preference == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
+            var preference = await Context.UserPreferences.Include(p => p.preferred_genres)
+                .FirstOrDefaultAsync(p => p.preference_id == id)
+                ?? throw new NotFoundException("Preferences not found");
+            preference.preferred_genres.Clear();
             Context.UserPreferences.Remove(preference);
-            Context.SaveChanges();
+            await Context.SaveChangesAsync();
             return preference;
+        }
+
+        private async Task SetGenres(UserPreferences preference, List<int>? genreIds)
+        {
+            var ids = (genreIds ?? new()).Distinct().ToList();
+            if (ids.Count > MaxGenres)
+            {
+                throw new UserException($"Pick at most {MaxGenres} genres");
+            }
+            var genres = await Context.Genres.Where(g => ids.Contains(g.genre_id)).ToListAsync();
+            if (genres.Count != ids.Count)
+            {
+                throw new UserException("Genre not found");
+            }
+            preference.preferred_genres.Clear();
+            preference.preferred_genres.AddRange(genres);
         }
     }
 }

@@ -1,11 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
-using System.Data;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Trackster.Model
 {
@@ -22,9 +16,9 @@ namespace Trackster.Model
         public People person { get; set; }
         public int person_id { get; set; }
 
-        [ForeignKey("role_id")]
-        public virtual CrewRoles crew_role { get; set; }
-        public int crew_role_id { get; set; }
+        [ForeignKey("crew_role_id")]
+        public virtual CrewRoles? crew_role { get; set; }
+        public int? crew_role_id { get; set; }
         public string? character_name { get; set; }
     }
 }

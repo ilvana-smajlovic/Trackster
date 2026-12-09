@@ -1,20 +1,21 @@
 ﻿using MapsterMapper;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.VisualStudio.Services.Users;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading.Tasks;
 using Trackster.Model;
-using Trackster.Model.Requests;
 using Trackster.Repository;
 
 namespace Trackster.Services.MediaStateMachine
 {
     public class BaseMediaState
     {
+        // An action the title's current state doesn't allow (see AllowedActions)
+        protected const string NotAllowedHere = "That can't be done to a title in its current state";
+
+        public const string ActionInsert = "Insert";
+        public const string ActionUpdate = "Update";
+        public const string ActionActivate = "Activate";
+        public const string ActionHide = "Hide";
+        public const string ActionEdit = "Edit";
+
         public TracksterContext Context { get; set; }
         public IMapper Mapper { get; set; }
         public IServiceProvider ServiceProvider { get; set; }
@@ -25,52 +26,33 @@ namespace Trackster.Services.MediaStateMachine
             Mapper = mapper;
             ServiceProvider = serviceProvider;
         }
-        public virtual Media Insert(MediaInsertRequest request)
-        {
-            throw new Model.UserException("Metoda nije dozvoljena");
-        }
 
-        public virtual Media Update(int id, MediaUpdateRequest request)
-        {
-            throw new Model.UserException("Metoda nije dozvoljena");
-        }
+        public virtual Task<Media> Activate(int id) => throw new UserException(NotAllowedHere);
 
-        public virtual Media Activate(int id)
-        {
-            throw new Model.UserException("Metoda nije dozvoljena");
-        }
+        public virtual Task<Media> Hide(int id) => throw new UserException(NotAllowedHere);
 
-        public virtual Media Hide(int id)
-        {
-            throw new Model.UserException("Metoda nije dozvoljena");
-        }
+        public virtual Task<Media> Edit(int id) => throw new UserException(NotAllowedHere);
 
-        public virtual Media Edit(int id)
-        {
-            throw new Model.UserException("Metoda nije dozvoljena");
-        }
+        public virtual List<string> AllowedActions(Media? entity) => throw new UserException(NotAllowedHere);
 
-        public virtual List<string> AllowedActions(Media entity)
+        protected async Task<Media> MoveTo(int id, string state)
         {
-            throw new Model.UserException("Metoda nije dozvoljena");
+            var entity = await Context.Media.FindAsync(id) ?? throw new NotFoundException("Title not found");
+            entity.state_machine = state;
+            await Context.SaveChangesAsync();
+            return entity;
         }
-
 
         public BaseMediaState CreateState(string stateName)
         {
-            switch (stateName)
+            return stateName switch
             {
-                case "initial":
-                    return ServiceProvider.GetService<InitialMediaState>();
-                case "draft":
-                    return ServiceProvider.GetService<DraftMediaState>();
-                case "active":
-                    return ServiceProvider.GetService<ActiveMediaState>();
-                case "hidden":
-                    return ServiceProvider.GetService<HiddenMediaState>();
-                default: throw new Exception("State not recognized");
-            }
+                MediaStates.Initial => ServiceProvider.GetRequiredService<InitialMediaState>(),
+                MediaStates.Draft => ServiceProvider.GetRequiredService<DraftMediaState>(),
+                MediaStates.Active => ServiceProvider.GetRequiredService<ActiveMediaState>(),
+                MediaStates.Hidden => ServiceProvider.GetRequiredService<HiddenMediaState>(),
+                _ => throw new InvalidOperationException($"Unknown title state \"{stateName}\"")
+            };
         }
     }
-
 }

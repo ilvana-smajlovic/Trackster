@@ -1,110 +1,45 @@
-﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Trackster.Model.Requests;
-using Trackster.Model.SearchObjects;
+using System.Linq.Expressions;
+using MapsterMapper;
 using Trackster.Model;
+using Trackster.Model.Requests;
 using Trackster.Repository;
 
 namespace Trackster.Services
 {
-    public class UserRoleService : BaseCRUDService<UserRoles, UserRoleSearchObject, UserRoleInsertRequest, UserRoleUpdateRequest>, IUserRoleService
+    public class UserRoleService : ReferenceDataService<UserRoles, UserRoleInsertRequest, UserRoleUpdateRequest>, IUserRoleService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
+        private static readonly string[] BuiltIn = { Roles.Admin, Roles.Regular };
 
         public UserRoleService(TracksterContext context, IMapper mapper) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
         }
 
-        public virtual PagedResult<UserRoles> GetList(UserRoleSearchObject searchObject)
+        protected override string Label => "Role";
+        protected override Expression<Func<UserRoles, int>> IdOf => r => r.user_role_id;
+        protected override Expression<Func<UserRoles, string>> NameOf => r => r.user_role_name;
+        protected override string UsedBy => "user";
+
+        protected override IQueryable<int> UsageIds() => Context.Users.Select(u => u.user_role_id);
+
+        public override async Task<UserRoles> Update(int id, UserRoleUpdateRequest request)
         {
-            List<UserRoles> result = new List<UserRoles>();
-
-            var query = Context.UserRoles.AsQueryable();
-
-            if (searchObject?.user_id != null)
-            {
-                query = query.Where(x => x.user_id == searchObject.user_id);
-            }
-
-            if (searchObject?.role_id != null)
-            {
-                query = query.Where(x => x.role_id == searchObject.role_id);
-            }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
-            {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
-            }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<UserRoles> response = new PagedResult<UserRoles>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            await RefuseBuiltIn(id, "renamed");
+            return await base.Update(id, request);
         }
 
-        public UserRoles Insert(UserRoleInsertRequest request)
+        public override async Task<UserRoles> Delete(int id)
         {
-            UserRoles role = new UserRoles();
-            Mapper.Map(request, role);
-
-            Context.UserRoles.Add(role);
-            Context.SaveChanges();
-
-            return role;
+            await RefuseBuiltIn(id, "deleted");
+            return await base.Delete(id);
         }
 
-        public UserRoles GetById(int id)
+        private async Task RefuseBuiltIn(int id, string action)
         {
-            var role = Context.UserRoles.Where(m => m.user_role_id == id).FirstOrDefault();
-            if (role == null)
+            var name = (await Find(id)).user_role_name;
+            if (BuiltIn.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
-                throw new Exception("Ne postoji id");
+                throw new UserException($"The {name} role can't be {action}: the app's permissions depend on it");
             }
-            return role;
-        }
-
-        public UserRoles Update(UserRoleUpdateRequest request)
-        {
-            var role = Context.UserRoles.Find(request.user_role_id);
-            if (role == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, role);
-            Context.UserRoles.Update(role);
-            Context.SaveChanges();
-
-            return role;
-        }
-
-        public UserRoles Delete(int id)
-        {
-            var role = Context.UserRoles.Find(id);
-            if (role == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Context.UserRoles.Remove(role);
-            Context.SaveChanges();
-            return role;
         }
     }
 }

@@ -1,121 +1,32 @@
-﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Trackster.Model.Requests;
-using Trackster.Model;
-using Trackster.Repository;
-using Trackster.Model.SearchObjects;
+﻿using System.Linq.Expressions;
+using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
+using Trackster.Model;
+using Trackster.Model.Requests;
+using Trackster.Model.SearchObjects;
+using Trackster.Repository;
 
 namespace Trackster.Services
 {
-    public class WatchlistTVShowService : BaseCRUDService<WatchlistTVShow, WatchlistTVShowSearchObject, WatchlistTVShowInsertRequest, WatchlistTVShowUpdateRequest>, IWatchlistTVShowService
+    public class WatchlistTVShowService : WatchlistService<WatchlistTVShow, WatchlistTVShowSearchObject, WatchlistTVShowInsertRequest, WatchlistTVShowUpdateRequest>, IWatchlistTVShowService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
-
-        public WatchlistTVShowService(TracksterContext context, IMapper mapper) : base(context, mapper)
+        public WatchlistTVShowService(TracksterContext context, IMapper mapper, ICurrentUser currentUser) : base(context, mapper, currentUser)
         {
-            Context = context;
-            Mapper = mapper;
-        }
-        public virtual PagedResult<WatchlistTVShow> GetList(WatchlistTVShowSearchObject searchObject)
-        {
-            List<WatchlistTVShow> result = new List<WatchlistTVShow>();
-
-            var query = Context.WatchlistTVShow.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.username))
-            {
-                query = query.Where(x => x.user.username.StartsWith(searchObject.username)).Include(x => x.user);
-            }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.email))
-            {
-                query = query.Where(x => x.user.email.StartsWith(searchObject.email)).Include(x => x.user);
-            }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.title))
-            {
-                query = query.Where(x => x.tvshow.media.title.StartsWith(searchObject.title)).Include(x => x.tvshow.media);
-            }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.watch_state))
-            {
-                query = query.Where(x => x.watch_state.StartsWith(searchObject.watch_state));
-            }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
-            {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
-            }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<WatchlistTVShow> response = new PagedResult<WatchlistTVShow>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
         }
 
-        public WatchlistTVShow Insert(WatchlistTVShowInsertRequest request)
-        {
-            WatchlistTVShow tvshow = new WatchlistTVShow();
-            Mapper.Map(request, tvshow);
+        protected override string Kind => "TV show";
+        protected override string[] AllowedWatchStates => new[] { WatchStates.Planning, WatchStates.Watching, WatchStates.Finished };
 
-            tvshow.added_at = DateTime.Now;
-            Context.WatchlistTVShow.Add(tvshow);
-            Context.SaveChanges();
+        protected override IQueryable<WatchlistTVShow> WithItem(IQueryable<WatchlistTVShow> query) =>
+            query.Include(x => x.tvshow).ThenInclude(s => s.media);
+        protected override Expression<Func<WatchlistTVShow, bool>> HasId(int id) => w => w.watchlist_tvshow_id == id;
+        protected override Expression<Func<WatchlistTVShow, bool>> TitleStartsWith(string title) => w => w.tvshow.media.title.StartsWith(title);
+        protected override Expression<Func<WatchlistTVShow, bool>> IsItem(int userId, int itemId) => w => w.user_id == userId && w.tvshow_id == itemId;
+        protected override int ItemIdOf(WatchlistTVShow entry) => entry.tvshow_id;
+        protected override int ItemIdOf(WatchlistTVShowInsertRequest request) => request.tvshow_id;
+        protected override void SetOwner(WatchlistTVShowInsertRequest request, int userId) => request.user_id = userId;
 
-            return tvshow;
-        }
-
-        public WatchlistTVShow GetById(int id)
-        {
-            var tvshow = Context.WatchlistTVShow.Where(m => m.watchlist_tvshow_id == id).FirstOrDefault();
-            if (tvshow == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-            return tvshow;
-        }
-
-        public WatchlistTVShow Update(WatchlistTVShowUpdateRequest request)
-        {
-            var tvshow = Context.WatchlistTVShow.Find(request.watchlist_tvshow_id);
-            if (tvshow == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, tvshow);
-            Context.WatchlistTVShow.Update(tvshow);
-            Context.SaveChanges();
-
-            return tvshow;
-        }
-
-        public WatchlistTVShow Delete(int id)
-        {
-            var tvshow = Context.WatchlistTVShow.Find(id);
-            if (tvshow == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Context.WatchlistTVShow.Remove(tvshow);
-            Context.SaveChanges();
-            return tvshow;
-        }
+        protected override async Task<int?> MediaIdOfItem(int itemId) =>
+            await Context.TVShows.Where(x => x.tvshow_id == itemId).Select(x => (int?)x.media_id).FirstOrDefaultAsync();
     }
 }

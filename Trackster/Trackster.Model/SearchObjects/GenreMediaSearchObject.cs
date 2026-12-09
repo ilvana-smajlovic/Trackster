@@ -1,10 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace Trackster.Model.SearchObjects
+﻿namespace Trackster.Model.SearchObjects
 {
     public class GenreMediaSearchObject : BaseSearchObject
     {
@@ -12,8 +6,5 @@ namespace Trackster.Model.SearchObjects
         public string? title { get; set; }
         public int? genre_id { get; set; }
         public string? genre_name { get; set; }
-        public int? page { get; set; }
-        public int? page_size { get; set; }
-        public string? order_by { get; set; }
     }
 }

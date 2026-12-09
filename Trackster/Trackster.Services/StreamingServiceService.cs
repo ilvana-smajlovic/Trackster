@@ -1,106 +1,41 @@
-﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Trackster.Model.Requests;
+using System.Linq.Expressions;
+using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
 using Trackster.Model;
+using Trackster.Model.Requests;
 using Trackster.Repository;
-using System.Globalization;
-using Trackster.Model.SearchObjects;
 
 namespace Trackster.Services
 {
-    public class StreamingServiceService : BaseCRUDService<StreamingServices, NameSearchObject, StreamingServiceInsertRequest, StreamingServiceUpdateRequest>, IStreamingServiceService
+    public class StreamingServiceService : ReferenceDataService<StreamingServices, StreamingServiceInsertRequest, StreamingServiceUpdateRequest>, IStreamingServiceService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
-
         public StreamingServiceService(TracksterContext context, IMapper mapper) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
         }
 
-        public virtual PagedResult<StreamingServices> GetList(NameSearchObject searchObject)
+        protected override string Label => "Streaming service";
+        protected override Expression<Func<StreamingServices, int>> IdOf => s => s.streaming_service_id;
+        protected override Expression<Func<StreamingServices, string>> NameOf => s => s.service_name;
+
+        // Deleted titles too: they keep their service so they can be restored
+        protected override IQueryable<int> UsageIds() =>
+            Context.Media.IgnoreQueryFilters().Select(m => m.streaming_service_id);
+
+        // The apps open this link, so it has to be a web address
+        protected override void Validate(StreamingServices entity)
         {
-            List<StreamingServices> result = new List<StreamingServices>();
-
-            var query = Context.StreamingServices.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.name))
+            var url = entity.url?.Trim() ?? "";
+            if (url.Length == 0)
             {
-                query = query.Where(x => x.service_name.StartsWith(searchObject.name));
+                throw new UserException("Website is required");
             }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
+            if (url.Length > 200
+                || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
+                throw new UserException("Website must be a link starting with http:// or https://");
             }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<StreamingServices> response = new PagedResult<StreamingServices>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
-        }
-
-        public StreamingServices Insert(StreamingServiceInsertRequest request)
-        {
-            StreamingServices service = new StreamingServices();
-            Mapper.Map(request, service);
-
-            Context.StreamingServices.Add(service);
-            Context.SaveChanges();
-
-            return service;
-        }
-
-        public StreamingServices GetById(int id)
-        {
-            var service = Context.StreamingServices.Where(m => m.streaming_service_id == id).FirstOrDefault();
-            if (service == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-            return service;
-        }
-
-        public StreamingServices Update(StreamingServices request)
-        {
-            var service = Context.StreamingServices.Find(request.streaming_service_id);
-            if (service == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, service);
-            Context.StreamingServices.Update(service);
-            Context.SaveChanges();
-
-            return service;
-        }
-
-        public StreamingServices Delete(int id)
-        {
-            var service = Context.StreamingServices.Find(id);
-            if (service == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Context.StreamingServices.Remove(service);
-            Context.SaveChanges();
-            return service;
+            entity.url = url;
         }
     }
 }

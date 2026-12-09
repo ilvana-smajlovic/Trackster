@@ -8,18 +8,28 @@ part 'movie_watchlist.g.dart';
 class MovieWatchlist {
   int? watclist_movie_id;
   User? user;
+  int? user_id;
   Movie? movie;
+  int? movie_id;
   String? watch_state;
-  int? rating;
   DateTime? added_at;
+  bool? isInWatchlist;
 
-  MovieWatchlist(
-      {this.watclist_movie_id,
-      this.user,
-      this.movie,
-      this.rating,
-      this.watch_state,
-      this.added_at});
+  MovieWatchlist({
+    this.watclist_movie_id,
+    this.user,
+    this.user_id,
+    this.movie,
+    this.movie_id,
+    this.watch_state,
+    this.added_at,
+    this.isInWatchlist,
+  });
+
+  @override
+  String toString() {
+    return 'MovieWatchlist(watclist_movie_id: $watclist_movie_id, user: $user, user_id: $user_id, movie: $movie, movie_id: $movie_id, watch_state: $watch_state, added_at: $added_at, isInWatchlist: $isInWatchlist)';
+  }
 
   factory MovieWatchlist.fromJson(Map<String, dynamic> json) =>
       _$MovieWatchlistFromJson(json);

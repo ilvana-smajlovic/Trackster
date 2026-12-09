@@ -1,17 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Trackster.Model;
 using Trackster.Model.Requests;
-using Trackster.Model;
 using Trackster.Model.SearchObjects;
-using Microsoft.VisualStudio.Services.Users;
 
 namespace Trackster.Services
 {
     public interface IUserService : ICRUDService<Users, UserSearchObject, UserInsertRequest, UserUpdateRequest>
     {
-        public Users Login(string username, string password);
+        Task<Users> GetMe(int userId);
+        Task<Users> UpdateMyProfile(string? username, UserProfileUpdateRequest request);
+        Task<Users> ChangeMyPassword(string? username, ChangePasswordRequest request);
+        Task<Users> UpdateMyPicture(string? username, byte[] content, string? contentType, string picturesDirectory);
+        Task ForgotPassword(ForgotPasswordRequest request);
+        Task VerifyMyPassword(string? username, VerifyPasswordRequest request);
+        Task SendResetCode(int userId);
+        Task ResetPassword(ResetPasswordRequest request);
+        Task<Users> SetBanned(int userId, bool banned, string? adminUsername);
+        Task<Users> Register(RegisterRequest request);
+        Task<SessionLogin> GoogleLogin(GoogleLoginRequest request);
+        Task<SessionLogin> SessionLogin(string username, string password);
+        Task EndSession(int userId, int sessionId);
     }
 }

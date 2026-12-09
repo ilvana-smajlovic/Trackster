@@ -1,11 +1,5 @@
-﻿using Azure.Core;
-using MapsterMapper;
+﻿using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Trackster.Model;
 using Trackster.Model.Requests;
 using Trackster.Model.SearchObjects;
@@ -13,94 +7,43 @@ using Trackster.Repository;
 
 namespace Trackster.Services
 {
-    public class MovieService : BaseCRUDService<Movies, NameSearchObject, MovieInsertRequest, MovieUpdateRequest>, IMovieService
+    public class MovieService : BaseCRUDService<Movies, MovieSearchObject, MovieInsertRequest, MovieUpdateRequest>, IMovieService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
-
         public MovieService(TracksterContext context, IMapper mapper) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
         }
 
-        public virtual PagedResult<Movies> GetList(NameSearchObject searchObject)
+        public override IQueryable<Movies> AddFilter(MovieSearchObject search, IQueryable<Movies> query)
         {
-            List<Movies> result = new List<Movies>();
-
-            var query = Context.Movies.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.name))
+            query = query.Include(x => x.media);
+            if (!string.IsNullOrWhiteSpace(search?.name))
             {
-                query = query.Where(x => x.media.title.StartsWith(searchObject.name)).Include(m => m.media);
+                query = query.Where(x => x.media.title.Contains(search.name));
             }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
+            if (search?.media_id != null)
             {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
+                query = query.Where(x => x.media_id == search.media_id);
             }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<Movies> response = new PagedResult<Movies>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            return query.OrderBy(x => x.movie_id);
         }
 
-        public Movies Insert(MovieInsertRequest request)
+        public override async Task<Movies> Insert(MovieInsertRequest request)
         {
-            Movies movie = new Movies();
-            Mapper.Map(request, movie);
-
-            Context.Movies.Add(movie);
-            Context.SaveChanges();
-
-            return movie;
+            await MediaKinds.EnsureUnclassified(Context, request.media_id);
+            return await base.Insert(request);
         }
 
-        public Movies GetById(int id)
+        public override async Task<Movies> GetById(int id)
         {
-            var movie = Context.Movies.Where(m => m.movie_id == id).FirstOrDefault();
-            if (movie == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-            return movie;
+            return await Context.Movies.FirstOrDefaultAsync(m => m.movie_id == id)
+                ?? throw new NotFoundException("Movie not found");
         }
 
-        public Movies Update(MovieUpdateRequest request)
+        public override async Task<Movies> Delete(int id)
         {
-            var movie = Context.Movies.Find(request.movie_id);
-            if (movie == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, movie);
-            Context.Movies.Update(movie);
-            Context.SaveChanges();
-
-            return movie;
-        }
-
-        public Movies Delete(int id)
-        {
-            var movie = Context.Movies.Find(id);
-            if (movie == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
+            var movie = await Context.Movies.FindAsync(id) ?? throw new NotFoundException("Movie not found");
             Context.Movies.Remove(movie);
-            Context.SaveChanges();
+            await Context.SaveChangesAsync();
             return movie;
         }
     }

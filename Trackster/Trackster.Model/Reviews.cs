@@ -1,10 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Trackster.Model
 {
@@ -20,7 +15,25 @@ namespace Trackster.Model
         public int media_id { get; set; }
         public int rating { get; set; }
         public string? review_text { get; set; }
-        public bool? isApproved { get; set; }
         public DateTime created_at { get; set; }
+
+        [ForeignKey("review_status_id")]
+        public ReviewStatuses? review_status { get; set; }
+        public int review_status_id { get; set; } = ReviewStatuses.Pending;
+        [ForeignKey("reviewed_by_user_id")]
+        public Users? reviewed_by { get; set; }
+        public int? reviewed_by_user_id { get; set; }
+        public DateTime? reviewed_at { get; set; }
+        [MaxLength(500)]
+        public string? rejection_reason { get; set; }
+        [NotMapped]
+        public string? moderator_username => reviewed_by?.username;
+
+        [NotMapped]
+        public int like_count { get; set; }
+        [NotMapped]
+        public int dislike_count { get; set; }
+        [NotMapped]
+        public bool? user_reaction { get; set; }
     }
 }

@@ -1,9 +1,4 @@
 ﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Trackster.Model;
 using Trackster.Model.SearchObjects;
 using Trackster.Repository;
@@ -14,36 +9,16 @@ namespace Trackster.Services
     {
         public TracksterContext Context { get; set; }
         public IMapper Mapper { get; set; }
+
         public BaseService(TracksterContext context, IMapper mapper)
         {
             Context = context;
             Mapper = mapper;
         }
 
-        public PagedResult<TModel> GetPaged(TSearch search)
+        public virtual Task<PagedResult<TModel>> GetPaged(TSearch search)
         {
-            List<TModel> result = new List<TModel>();
-
-            var query = Context.Set<TModel>().AsQueryable();
-
-            query = AddFilter(search, query);
-
-            int count = query.Count();
-
-            if (search?.Page.HasValue == true && search?.PageSize.HasValue == true)
-            {
-                query = query.Skip(search.Page.Value * search.PageSize.Value).Take(search.PageSize.Value);
-            }
-
-            var list = query.ToList();
-
-            result = Mapper.Map(list, result);
-
-            PagedResult<TModel> pagedResult = new PagedResult<TModel>();
-            pagedResult.ResultList = result;
-            pagedResult.Count = count;
-
-            return pagedResult;
+            return AddFilter(search, Context.Set<TModel>().AsQueryable()).ToPagedAsync(search);
         }
 
         public virtual IQueryable<TModel> AddFilter(TSearch search, IQueryable<TModel> query)
@@ -51,19 +26,9 @@ namespace Trackster.Services
             return query;
         }
 
-        public TModel GetById(int id)
+        public virtual async Task<TModel> GetById(int id)
         {
-            var entity = Context.Set<TModel>().Find(id);
-
-            if (entity != null)
-            {
-                return Mapper.Map<TModel>(entity);
-            }
-            else
-            {
-                return null;
-            }
-
+            return await Context.Set<TModel>().FindAsync(id) ?? throw new NotFoundException("Record not found");
         }
     }
 }

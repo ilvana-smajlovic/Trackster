@@ -1,24 +1,27 @@
 import 'dart:convert';
+
 import 'package:trackster_mobile/models/media.dart';
-import 'package:trackster_mobile/models/search_result.dart';
 import 'package:trackster_mobile/providers/base_provider.dart';
-import 'package:trackster_mobile/providers/auth_provider.dart';
 import 'package:http/http.dart' as http;
 
-import '../models/language.dart';
-import '../models/streaming_service.dart';
+import '../models/watch_option.dart';
+import '../models/recommendation.dart';
 
 class MediaProvider extends BaseProvider<Media> {
-  List<Media> mediaItems = [];
+  static const sectionSize = 6;
+  static const searchResultCount = 20;
+
+  List<Media> trending = [];
+  List<Media> upcoming = [];
+  List<Media> searchResults = [];
+
   bool _isLoading = false;
+  bool _isSearching = false;
+  // Answers to older searches can arrive after newer ones; only the last counts
+  int _searchNumber = 0;
+
   bool get isLoading => _isLoading;
-
-  Media? _selectedMedia;
-  Media? get selectedMedia => _selectedMedia;
-
-  int _currentPage = 0;
-  final int _pageSize = 10;
-  bool _hasMore = true;
+  bool get isSearching => _isSearching;
 
   MediaProvider() : super("Media");
 
@@ -27,145 +30,105 @@ class MediaProvider extends BaseProvider<Media> {
     return Media.fromJson(data);
   }
 
-  // Fetch all media with the correct sub-route
-  Future<List<Media>> getAllMedia() async {
-    _isLoading = true;
-    notifyListeners(); // Notify listeners to trigger UI update (loading state)
-
-    try {
-      var result = await getAll(subRoute: "Media/GetList");
-      mediaItems = result; // Store fetched media items
-      _isLoading = false; // Set loading to false after data is fetched
-      notifyListeners(); // Notify listeners again to update the UI
-      return result;
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow; // Re-throw error if fetching fails
-    }
-  }
-
-  // Delete a movie by ID
-  Future<void> deleteMovie(int id) async {
-    await delete(id);
-  }
-
-  // Add a new movie
-  Future<void> addMovie(
-      String? title,
-      String? description,
-      DateTime? release_date,
-      String? status,
-      double? rating,
-      String? picture,
-      String? backdrop,
-      Language? language,
-      StreamingService? streaming_service,
-      bool? state,
-      String? state_machine,
-      ) async {
-    final newMedia = {
-      'title': title,
-      'description': description,
-      'release_date': release_date,
-      'status': status,
-      'rating': rating,
-      'picture': picture,
-      'backdrop': backdrop,
-      'language': language,
-      'streaming_service': streaming_service,
-      'state': state,
-      'state_machine': state_machine,
-    };
-
-    await insert("Media/AddMedia", newMedia);
-  }
-
-  // Update existing media
-  Future<void> updateMedia(
-      int media_id,
-      String? title,
-      String? description,
-      DateTime? release_date,
-      String? status,
-      double? rating,
-      String? picture,
-      String? backdrop,
-      Language? language,
-      StreamingService? streaming_service,
-      bool? state,
-      String? state_machine,
-      ) async {
-    final updatedMedia = {
-      'media_id': media_id,
-      'title': title,
-      'description': description,
-      'release_date': release_date,
-      'status': status,
-      'rating': rating,
-      'picture': picture,
-      'backdrop': backdrop,
-      'language': language,
-      'streaming_service': streaming_service,
-      'state': state,
-      'state_machine': state_machine,
-    };
-
-    await update(media_id, updatedMedia);
-  }
-
-  // Get media by ID
-  Future<Media> getMediaById(int id) async {
-    subRoute: "Media/GetById";
+  Future<void> loadHomeSections() async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      Media media = await super.getById("GetById", id);
-      _selectedMedia = media;
-      print("MEDIA: -> $media");
-      return media;  // Ensure the return type is consistent
-    } catch (e) {
-      _selectedMedia = null;
-      return Future.value(null); // Return null wrapped in a Future
+      final page = {'page': '0', 'page_size': '$sectionSize'};
+      final results = await Future.wait([
+        getAll(
+          subRoute: "Media/GetList",
+          queryParams: {...page, 'order_by': 'popular'},
+        ),
+        getAll(
+          subRoute: "Media/GetList",
+          queryParams: {...page, 'upcoming': 'true'},
+        ),
+      ]);
+      trending = results[0];
+      upcoming = results[1];
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  // Fetch media recommendations
-  Future<List<Media>> getRecommendations(int mediaId) async {
-    try {
-      final url = Uri.parse('$baseUrl$endpoint/$mediaId/recommendations');
-      final headers = await getHeaders();
-      final response = await http.get(url, headers: headers);
+  Future<void> search(String query) async {
+    final number = ++_searchNumber;
+    if (query.trim().isEmpty) {
+      searchResults = [];
+      _isSearching = false;
+      notifyListeners();
+      return;
+    }
 
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        return data.map((item) => Media.fromJson(item)).toList();
-      } else {
-        throw Exception(
-            'Failed to fetch recommendations: ${response.statusCode} - ${response.body}');
+    _isSearching = true;
+    notifyListeners();
+    try {
+      final results = await getAll(
+        subRoute: "Media/GetList",
+        queryParams: {
+          'title': query.trim(),
+          'page': '0',
+          'page_size': '$searchResultCount',
+        },
+      );
+      if (number == _searchNumber) searchResults = results;
+    } finally {
+      if (number == _searchNumber) {
+        _isSearching = false;
+        notifyListeners();
       }
-    } catch (e) {
-      rethrow;
     }
   }
 
-  // Helper function to get headers (authentication)
-  Future<Map<String, String>> getHeaders() async {
-    final headers = {
-      'Content-Type': 'application/json',
-    };
+  Future<Media> getMediaById(int id) async {
+    _isLoading = true;
+    notifyListeners();
 
-    if (AuthProvider.username != null && AuthProvider.password != null) {
-      final credentials = base64Encode(
-        utf8.encode('${AuthProvider.username}:${AuthProvider.password}'),
-      );
-      headers['Authorization'] = 'Basic $credentials';
+    try {
+      return await super.getById("GetById", id);
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
+  }
 
-    return headers;
+  // "More like this", each with what it shares with this title
+  Future<List<SimilarMedia>> getRecommendations(
+    int mediaId, {
+    int count = 10,
+  }) async {
+    final url = Uri.parse(
+      '$baseUrl$endpoint/Recommendations/$mediaId?count=$count',
+    );
+    final response = await http.get(url, headers: createHeaders());
+
+    isValidResponse(response);
+    final List<dynamic> data = jsonDecode(response.body);
+    return data
+        .map((item) => SimilarMedia.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  // "For you": titles users with similar taste enjoyed, with the reasons
+  Future<List<Recommendation>> getForYou({int count = 10}) async {
+    final url = Uri.parse('$baseUrl$endpoint/ForYou?count=$count');
+    final response = await http.get(url, headers: createHeaders());
+
+    isValidResponse(response);
+    final List<dynamic> data = jsonDecode(response.body);
+    return data.map((item) => Recommendation.fromJson(item)).toList();
+  }
+
+  // "Watch on": the streaming services the API found for the title
+  Future<List<WatchOption>> getWatchOptions(int mediaId) async {
+    final url = Uri.parse('$baseUrl$endpoint/WatchOptions/$mediaId');
+    final response = await http.get(url, headers: createHeaders());
+
+    isValidResponse(response);
+    final List<dynamic> data = jsonDecode(response.body);
+    return data.map((item) => WatchOption.fromJson(item)).toList();
   }
 }

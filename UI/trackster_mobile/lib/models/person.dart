@@ -1,3 +1,4 @@
+import 'package:trackster_mobile/models/gender.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'person.g.dart';
@@ -10,16 +11,19 @@ class Person {
   DateTime? birthday;
   String? biography;
   String? picture;
-  String? gender;
+  int? gender_id;
+  Gender? gender;
 
-  Person(
-      {this.person_id,
-      this.name,
-      this.last_name,
-      this.biography,
-      this.birthday,
-      this.picture,
-      this.gender});
+  Person({
+    this.person_id,
+    this.name,
+    this.last_name,
+    this.biography,
+    this.birthday,
+    this.picture,
+    this.gender_id,
+    this.gender,
+  });
 
   factory Person.fromJson(Map<String, dynamic> json) => _$PersonFromJson(json);
   Map<String, dynamic> toJson() => _$PersonToJson(this);

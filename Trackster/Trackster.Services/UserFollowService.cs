@@ -1,10 +1,5 @@
 ﻿using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Trackster.Model;
 using Trackster.Model.Requests;
 using Trackster.Model.SearchObjects;
@@ -14,103 +9,136 @@ namespace Trackster.Services
 {
     public class UserFollowService : BaseCRUDService<UserFollow, UserFollowSearchObject, UserFollowInsertRequest, UserFollowUpdateRequest>, IUserFollowService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
+        private readonly INotificationSender _notificationSender;
 
-        public UserFollowService(TracksterContext context, IMapper mapper) : base(context, mapper)
+        public UserFollowService(TracksterContext context, IMapper mapper, INotificationSender notificationSender) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
+            _notificationSender = notificationSender;
         }
 
-        public virtual PagedResult<UserFollow> GetList(UserFollowSearchObject searchObject)
+        public override IQueryable<UserFollow> AddFilter(UserFollowSearchObject search, IQueryable<UserFollow> query)
         {
-            List<UserFollow> result = new List<UserFollow>();
-
-            var query = Context.UserFolllow.AsQueryable();
-
-            if (searchObject?.follow_id != null)
-            {
-                query = query.Where(x => x.follow_id == searchObject.follow_id);
-            }
-
-            if (searchObject?.follower_id != null)
-            {
-                query = query.Where(x => x.follower_id == searchObject.follower_id).Include(x => x.follower);
-            }
-
-            if (searchObject?.followed_user_id != null)
-            {
-                query = query.Where(x => x.followed_user_id == searchObject.followed_user_id).Include(x => x.followed_user);
-            }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
-            {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
-            }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<UserFollow> response = new PagedResult<UserFollow>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            query = query.Include(x => x.follower).Include(x => x.followed_user);
+            if (search?.follow_id != null) query = query.Where(x => x.follow_id == search.follow_id);
+            if (search?.follower_id != null) query = query.Where(x => x.follower_id == search.follower_id);
+            if (search?.followed_user_id != null) query = query.Where(x => x.followed_user_id == search.followed_user_id);
+            return query.OrderBy(x => x.follow_id);
         }
 
-        public UserFollow Insert(UserFollowInsertRequest request)
+        // One page of each list, most followed first
+        public async Task<UserFollowLists> GetForUser(string? username, BaseSearchObject search)
         {
-            UserFollow user = new UserFollow();
-            Mapper.Map(request, user);
+            var followerIds = Context.UserFolllow
+                .Where(f => f.followed_user.username == username)
+                .Select(f => f.follower_id);
+            var followingIds = Context.UserFolllow
+                .Where(f => f.follower.username == username)
+                .Select(f => f.followed_user_id);
 
-            Context.UserFolllow.Add(user);
-            Context.SaveChanges();
-
-            return user;
+            var followers = await GetFollowUsers(followerIds).ToPagedAsync(search);
+            var following = await GetFollowUsers(followingIds).ToPagedAsync(search);
+            return new UserFollowLists
+            {
+                followers = followers.ResultList.ToList(),
+                followers_total = followers.Count ?? 0,
+                following = following.ResultList.ToList(),
+                following_total = following.Count ?? 0,
+            };
         }
 
-        public UserFollow GetById(int id)
+        // The follower is always the logged-in user, so nobody can follow on someone else's behalf
+        public async Task<FollowResult> Follow(string? username, int followedUserId)
         {
-            var user = Context.UserFolllow.Where(m => m.follow_id == id).FirstOrDefault();
-            if (user == null)
+            var follower = await Context.Users.FirstOrDefaultAsync(u => u.username == username)
+                ?? throw new NotFoundException("User not found");
+
+            if (follower.user_id == followedUserId)
             {
-                throw new Exception("Ne postoji id");
+                throw new UserException("You can't follow yourself");
             }
-            return user;
+            if (!await Context.Users.AnyAsync(u => u.user_id == followedUserId))
+            {
+                throw new NotFoundException("User not found");
+            }
+
+            var alreadyFollowing = await Context.UserFolllow
+                .AnyAsync(f => f.follower_id == follower.user_id && f.followed_user_id == followedUserId);
+
+            if (!alreadyFollowing)
+            {
+                Context.UserFolllow.Add(new UserFollow
+                {
+                    follower_id = follower.user_id,
+                    followed_user_id = followedUserId
+                });
+
+                // Tapping it opens the follower list, so the target is the follower
+                await _notificationSender.Notify(new[] { followedUserId }, NotificationTypes.NewFollower,
+                    language => NotificationTexts.NewFollower(language, follower.username), fromUserId: follower.user_id);
+                // The follow and its notification are saved together
+                await Context.SaveChangesAsync();
+            }
+
+            return new FollowResult
+            {
+                user = await ToFollowUsers(Context.Users.Where(u => u.user_id == followedUserId)).FirstAsync(),
+                already_following = alreadyFollowing
+            };
         }
 
-        public UserFollow Update(UserFollowUpdateRequest request)
+        public async Task Unfollow(string? username, int followedUserId)
         {
-            var user = Context.UserFolllow.Find(request.follow_id);
-            if (user == null)
+            var follower = await Context.Users.FirstOrDefaultAsync(u => u.username == username)
+                ?? throw new NotFoundException("User not found");
+
+            var follows = await Context.UserFolllow
+                .Where(f => f.follower_id == follower.user_id && f.followed_user_id == followedUserId)
+                .ToListAsync();
+            if (follows.Count == 0)
             {
-                throw new Exception("Ne postoji id");
+                throw new NotFoundException("You don't follow this user");
             }
 
-            Mapper.Map(request, user);
-            Context.UserFolllow.Update(user);
-            Context.SaveChanges();
-
-            return user;
+            Context.UserFolllow.RemoveRange(follows);
+            await Context.SaveChangesAsync();
         }
 
-        public UserFollow Delete(int id)
+        // Most followed first
+        private IQueryable<FollowUser> GetFollowUsers(IQueryable<int> userIds)
         {
-            var user = Context.UserFolllow.Find(id);
-            if (user == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
+            return ToFollowUsers(Context.Users.Where(u => userIds.Contains(u.user_id)))
+                .OrderByDescending(u => u.follower_count)
+                .ThenBy(u => u.username);
+        }
 
-            Context.UserFolllow.Remove(user);
-            Context.SaveChanges();
-            return user;
+        // Nothing stops a follow being saved twice, so people are counted once
+        private IQueryable<FollowUser> ToFollowUsers(IQueryable<Users> users)
+        {
+            return users.Select(u => new FollowUser
+            {
+                user_id = u.user_id,
+                username = u.username,
+                profile_picture = u.profile_picture,
+                follower_count = Context.UserFolllow
+                    .Where(f => f.followed_user_id == u.user_id)
+                    .Select(f => f.follower_id)
+                    .Distinct()
+                    .Count()
+            });
+        }
+
+        public override async Task<UserFollow> GetById(int id)
+        {
+            return await Context.UserFolllow.FirstOrDefaultAsync(m => m.follow_id == id)
+                ?? throw new NotFoundException("Follow not found");
+        }
+
+        public override async Task<UserFollow> Delete(int id)
+        {
+            var follow = await Context.UserFolllow.FindAsync(id) ?? throw new NotFoundException("Follow not found");
+            Context.UserFolllow.Remove(follow);
+            await Context.SaveChangesAsync();
+            return follow;
         }
     }
 }

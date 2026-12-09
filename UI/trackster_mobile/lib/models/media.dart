@@ -1,6 +1,3 @@
-import 'dart:ffi';
-
-import 'package:trackster_mobile/models/genre.dart';
 import 'package:trackster_mobile/models/language.dart';
 import 'package:trackster_mobile/models/streaming_service.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -13,13 +10,15 @@ class Media {
   String? title;
   String? description;
   DateTime? release_date;
-  String? status;
+  int? media_status_id;
   double? rating;
   String? picture;
   String? backdrop;
+  int? language_id;
   Language? language;
+  int? streaming_service_id;
   StreamingService? streaming_service;
-  bool? state;
+  String? trailerUrl;
   String? state_machine;
 
   Media({
@@ -27,13 +26,15 @@ class Media {
     this.title,
     this.description,
     this.release_date,
-    this.status,
+    this.media_status_id,
     this.rating,
     this.picture,
     this.backdrop,
     this.language,
+    this.language_id,
+    this.streaming_service_id,
     this.streaming_service,
-    this.state,
+    this.trailerUrl,
     this.state_machine,
   });
 

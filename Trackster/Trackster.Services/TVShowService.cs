@@ -1,106 +1,49 @@
 ﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Trackster.Model.Requests;
-using Trackster.Model;
-using Trackster.Repository;
-using Trackster.Model.SearchObjects;
 using Microsoft.EntityFrameworkCore;
+using Trackster.Model;
+using Trackster.Model.Requests;
+using Trackster.Model.SearchObjects;
+using Trackster.Repository;
 
 namespace Trackster.Services
 {
-    public class TVShowService : BaseCRUDService<TVShows, NameSearchObject, TVShowInsertRequest, TVShowUpdateRequest>, ITVShowService
-
+    public class TVShowService : BaseCRUDService<TVShows, TVShowSearchObject, TVShowInsertRequest, TVShowUpdateRequest>, ITVShowService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
-
         public TVShowService(TracksterContext context, IMapper mapper) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
         }
 
-        public virtual PagedResult<TVShows> GetList(NameSearchObject searchObject)
+        public override IQueryable<TVShows> AddFilter(TVShowSearchObject search, IQueryable<TVShows> query)
         {
-            List<TVShows> result = new List<TVShows>();
-
-            var query = Context.TVShows.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.name))
+            query = query.Include(x => x.media);
+            if (!string.IsNullOrWhiteSpace(search?.name))
             {
-                query = query.Where(x => x.media.title.StartsWith(searchObject.name)).Include(m => m.media);
+                query = query.Where(x => x.media.title.Contains(search.name));
             }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
+            if (search?.media_id != null)
             {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
+                query = query.Where(x => x.media_id == search.media_id);
             }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<TVShows> response = new PagedResult<TVShows>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            return query.OrderBy(x => x.tvshow_id);
         }
 
-        public TVShows Insert(TVShowInsertRequest request)
+        public override async Task<TVShows> Insert(TVShowInsertRequest request)
         {
-            TVShows tvshow = new TVShows();
-            Mapper.Map(request, tvshow);
-
-            Context.TVShows.Add(tvshow);
-            Context.SaveChanges();
-
-            return tvshow;
+            await MediaKinds.EnsureUnclassified(Context, request.media_id);
+            return await base.Insert(request);
         }
 
-        public TVShows GetById(int id)
+        public override async Task<TVShows> GetById(int id)
         {
-            var tvshow = Context.TVShows.Where(m => m.tvshow_id == id).FirstOrDefault();
-            if (tvshow == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-            return tvshow;
+            return await Context.TVShows.FirstOrDefaultAsync(s => s.tvshow_id == id)
+                ?? throw new NotFoundException("TV show not found");
         }
 
-        public TVShows Update(TVShowUpdateRequest request)
+        public override async Task<TVShows> Delete(int id)
         {
-            var tvshow = Context.TVShows.Find(request.tvshow_id);
-            if (tvshow == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, tvshow);
-            Context.TVShows.Update(tvshow);
-            Context.SaveChanges();
-
-            return tvshow;
-        }
-
-        public TVShows Delete(int id)
-        {
-            var tvshow = Context.TVShows.Find(id);
-            if (tvshow == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
+            var tvshow = await Context.TVShows.FindAsync(id) ?? throw new NotFoundException("TV show not found");
             Context.TVShows.Remove(tvshow);
-            Context.SaveChanges();
+            await Context.SaveChangesAsync();
             return tvshow;
         }
     }

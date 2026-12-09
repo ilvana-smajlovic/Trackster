@@ -1,9 +1,4 @@
 ﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Trackster.Model;
 using Trackster.Repository;
 
@@ -15,23 +10,8 @@ namespace Trackster.Services.MediaStateMachine
         {
         }
 
+        public override Task<Media> Hide(int id) => MoveTo(id, MediaStates.Hidden);
 
-        public override Media Hide(int id)
-        {
-            var set = Context.Set<Media>();
-
-            var entity = set.Find(id);
-
-            entity.state_machine = "hidden";
-
-            Context.SaveChanges();
-
-            return Mapper.Map<Media>(entity);
-        }
-
-        public override List<string> AllowedActions(Media entity)
-        {
-            return new List<string>() { nameof(Hide) };
-        }
+        public override List<string> AllowedActions(Media? entity) => new() { ActionHide };
     }
 }

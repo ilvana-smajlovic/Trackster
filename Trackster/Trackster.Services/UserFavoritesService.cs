@@ -1,108 +1,108 @@
 ﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using Trackster.Model.Requests;
-using Trackster.Model;
-using Trackster.Repository;
-using Trackster.Model.SearchObjects;
-using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
+using Trackster.Model;
+using Trackster.Model.Requests;
+using Trackster.Model.SearchObjects;
+using Trackster.Repository;
 
 namespace Trackster.Services
 {
     public class UserFavoritesService : BaseCRUDService<UserFavorites, UserFavoriteSearchObject, UserFavoritesInsertRequest, UserFavoritesUpdateRequest>, IUserFavoritesService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
+        private const int MaxAlsoFavorited = 20;
 
-        public UserFavoritesService(TracksterContext context, IMapper mapper) : base(context, mapper) 
+        private readonly ICurrentUser _currentUser;
+
+        public UserFavoritesService(TracksterContext context, IMapper mapper, ICurrentUser currentUser) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
-        }
-        public virtual PagedResult<UserFavorites> GetList(UserFavoriteSearchObject searchObject)
-        {
-            List<UserFavorites> result = new List<UserFavorites>();
-
-            var query = Context.UserFavorites.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.username))
-            {
-                query = query.Where(x => x.user.username.StartsWith(searchObject.username)).Include(x => x.user);
-            }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
-            {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
-            }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<UserFavorites> response = new PagedResult<UserFavorites>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            _currentUser = currentUser;
         }
 
-        public UserFavorites Insert(UserFavoritesInsertRequest request)
+        public override Task<PagedResult<UserFavorites>> GetPaged(UserFavoriteSearchObject search)
         {
-            UserFavorites favorite = new UserFavorites();
-         
-            Mapper.Map(request, favorite);
+            return base.GetPaged(search ?? new UserFavoriteSearchObject());
+        }
 
-            favorite.added_at = DateTime.Now;
+        public override IQueryable<UserFavorites> AddFilter(UserFavoriteSearchObject search, IQueryable<UserFavorites> query)
+        {
+            if (!_currentUser.IsAdmin)
+            {
+                search.username = _currentUser.Username;
+            }
+
+            query = query.Include(x => x.user).Include(x => x.media);
+            if (!string.IsNullOrWhiteSpace(search.username))
+            {
+                query = query.Where(x => x.user.username == search.username);
+            }
+            if (!string.IsNullOrWhiteSpace(search.email))
+            {
+                query = query.Where(x => x.user.email == search.email);
+            }
+            if (!string.IsNullOrWhiteSpace(search.title))
+            {
+                query = query.Where(x => x.media.title.Contains(search.title));
+            }
+            return query.OrderByDescending(x => x.added_at);
+        }
+
+        // Always added for the logged-in user, whatever user_id the app sends
+        public override async Task<UserFavorites> Insert(UserFavoritesInsertRequest request)
+        {
+            request.user_id = _currentUser.RequireUserId();
+            if (!await Context.Media.AnyAsync(m => m.media_id == request.media_id))
+            {
+                throw new UserException("Title not found");
+            }
+            if (await Context.UserFavorites.AnyAsync(f => f.user_id == request.user_id && f.media_id == request.media_id))
+            {
+                throw new UserException("Already in favorites");
+            }
+
+            var favorite = Mapper.Map<UserFavorites>(request);
+            favorite.added_at = DateTime.UtcNow;
             Context.UserFavorites.Add(favorite);
-            Context.SaveChanges();
-
+            await Context.SaveChangesAsync();
             return favorite;
         }
 
-        public UserFavorites GetById(int id)
+        public async Task<Dictionary<int, List<string>>> GetAlsoFavorited(int userId)
         {
-            var favorite = Context.UserFavorites.Where(m => m.favorite_id == id).FirstOrDefault();
-            if (favorite == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
+            var mine = Context.UserFavorites.Where(f => f.user_id == userId).Select(f => f.media_id);
+            var others = await Context.UserFavorites
+                .Where(f => f.user_id != userId && mine.Contains(f.media_id))
+                .Select(f => new { f.media_id, f.user.username })
+                .Distinct()
+                .ToListAsync();
+            return others
+                .GroupBy(f => f.media_id)
+                .ToDictionary(g => g.Key, g => g.Select(f => f.username).OrderBy(n => n).Take(MaxAlsoFavorited).ToList());
+        }
+
+        public override async Task<UserFavorites> GetById(int id)
+        {
+            var favorite = await Context.UserFavorites.FindAsync(id) ?? throw new NotFoundException("Favorite not found");
+            _currentUser.RequireSelfOrAdmin(favorite.user_id);
             return favorite;
         }
 
-        public UserFavorites Update(UserFavoritesUpdateRequest request)
+        public override async Task<UserFavorites> Delete(int id)
         {
-            var favorite = Context.UserFavorites.Find(request.favorite_id);
-            if (favorite == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, favorite);
-            Context.UserFavorites.Update(favorite);
-            Context.SaveChanges();
-
-            return favorite;
-        }
-
-        public UserFavorites Delete(int id)
-        {
-            var favorite = Context.UserFavorites.Find(id);
-            if (favorite == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
+            var favorite = (await GetById(id))!;
             Context.UserFavorites.Remove(favorite);
-            Context.SaveChanges();
+            await Context.SaveChangesAsync();
             return favorite;
+        }
+
+        public async Task RemoveMine(int mediaId)
+        {
+            var userId = _currentUser.RequireUserId();
+            var favorite = await Context.UserFavorites.FirstOrDefaultAsync(f => f.user_id == userId && f.media_id == mediaId);
+            if (favorite != null)
+            {
+                Context.UserFavorites.Remove(favorite);
+                await Context.SaveChangesAsync();
+            }
         }
     }
 }

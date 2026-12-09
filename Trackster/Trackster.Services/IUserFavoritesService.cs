@@ -1,16 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Trackster.Model;
 using Trackster.Model.Requests;
-using Trackster.Model;
 using Trackster.Model.SearchObjects;
 
 namespace Trackster.Services
 {
     public interface IUserFavoritesService : ICRUDService<UserFavorites, UserFavoriteSearchObject, UserFavoritesInsertRequest, UserFavoritesUpdateRequest>
     {
-
+        Task<Dictionary<int, List<string>>> GetAlsoFavorited(int userId);
+        Task RemoveMine(int mediaId);
     }
 }

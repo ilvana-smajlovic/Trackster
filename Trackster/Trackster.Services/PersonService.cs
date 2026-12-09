@@ -1,10 +1,5 @@
-﻿using Azure.Identity;
-using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
 using Trackster.Model;
 using Trackster.Model.Requests;
 using Trackster.Model.SearchObjects;
@@ -14,102 +9,99 @@ namespace Trackster.Services
 {
     public class PersonService : BaseCRUDService<People, PersonSearchObject, PersonInsertRequest, PersonUpdateRequest>, IPersonService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
+        private readonly ICurrentUser _currentUser;
 
-        public PersonService(TracksterContext context, IMapper mapper) : base(context, mapper)
+        public PersonService(TracksterContext context, IMapper mapper, ICurrentUser currentUser) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
+            _currentUser = currentUser;
         }
 
-        public virtual PagedResult<People> GetList(PersonSearchObject searchObject)
+        public override IQueryable<People> AddFilter(PersonSearchObject search, IQueryable<People> query)
         {
-            List<People> result = new List<People>();
+            query = query.Include(p => p.gender);
 
-            var query = Context.People.AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.name))
+            // Deleted people are only listed for admins, who can restore them
+            if (search?.include_deleted == true)
             {
-                query = query.Where(x => x.name.StartsWith(searchObject.name));
+                _currentUser.RequireAdmin();
+                query = query.IgnoreQueryFilters();
             }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.last_name))
+            if (!string.IsNullOrWhiteSpace(search?.name))
             {
-                query = query.Where(x => x.last_name.StartsWith(searchObject.last_name));
+                query = query.Where(x => x.name.StartsWith(search.name));
             }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.gender))
+            if (!string.IsNullOrWhiteSpace(search?.last_name))
             {
-                query = query.Where(x => x.gender.StartsWith(searchObject.gender));
+                query = query.Where(x => x.last_name.StartsWith(search.last_name));
             }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
+            if (!string.IsNullOrWhiteSpace(search?.search))
             {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
+                var term = search.search.Trim();
+                query = query.Where(x => (x.name + " " + x.last_name).Contains(term));
             }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<People> response = new PagedResult<People>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            if (search?.gender_id != null)
+            {
+                query = query.Where(x => x.gender_id == search.gender_id);
+            }
+            return query.OrderBy(x => x.name).ThenBy(x => x.last_name).ThenBy(x => x.person_id);
         }
 
-        public People Insert(PersonInsertRequest request)
+        public override async Task<People> Insert(PersonInsertRequest request)
         {
-            People person = new People();
-            Mapper.Map(request, person);
+            await CheckGender(request.gender_id);
+            return await base.Insert(request);
+        }
 
-            Context.People.Add(person);
-            Context.SaveChanges();
+        public override async Task<People> GetById(int id)
+        {
+            return await Context.People.Include(p => p.gender).FirstOrDefaultAsync(m => m.person_id == id)
+                ?? throw new NotFoundException("Person not found");
+        }
 
+        private async Task CheckGender(int genderId)
+        {
+            if (!await Context.Genders.AnyAsync(g => g.gender_id == genderId))
+            {
+                throw new UserException("Gender not found");
+            }
+        }
+
+        public override async Task<People> Delete(int id)
+        {
+            var person = await Context.People.FirstOrDefaultAsync(p => p.person_id == id)
+                ?? throw new NotFoundException("Person not found");
+
+            person.is_deleted = true;
+            person.deleted_at = DateTime.UtcNow;
+            await Context.SaveChangesAsync();
             return person;
         }
 
-        public People GetById(int id)
+        // Deletes a person for good, after their cast and crew roles
+        public async Task<People> Purge(int id)
         {
-            var person = Context.People.Where(m => m.person_id == id).FirstOrDefault();
-            if (person == null)
+            var person = await Context.People.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.person_id == id)
+                ?? throw new NotFoundException("Person not found");
+            if (!person.is_deleted)
             {
-                throw new Exception("Ne postoji id");
+                throw new UserException("Only a deleted person can be removed for good. Delete them first.");
             }
+
+            await using var transaction = await Context.Database.BeginTransactionAsync();
+            await Context.MediaPersonRole.IgnoreQueryFilters().Where(r => r.person_id == id).ExecuteDeleteAsync();
+            await Context.People.IgnoreQueryFilters().Where(p => p.person_id == id).ExecuteDeleteAsync();
+            await transaction.CommitAsync();
             return person;
         }
 
-        public People Update(PersonUpdateRequest request)
+        public async Task<People> Restore(int id)
         {
-            var person = Context.People.Find(request.person_id);
-            if (person == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
+            var person = await Context.People.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.person_id == id)
+                ?? throw new NotFoundException("Person not found");
 
-            Mapper.Map(request, person);
-            Context.People.Update(person);
-            Context.SaveChanges();
-
-            return person;
-        }
-
-        public People Delete(int id)
-        {
-            var person = Context.People.Find(id);
-            if (person == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Context.People.Remove(person);
-            Context.SaveChanges();
+            person.is_deleted = false;
+            person.deleted_at = null;
+            await Context.SaveChangesAsync();
             return person;
         }
     }

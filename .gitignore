@@ -348,3 +348,18 @@ MigrationBackup/
 
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
+# Profile pictures uploaded through the API
+profile_pictures/
+media_images/
+
+# JWT signing key the API makes for itself when Jwt:Key isn't configured
+jwt-signing.key
+
+# Docker Compose settings with passwords (see .env.example)
+.env
+
+# Build zips go to GitHub Releases, not the repo
+fit-build-*.zip
+
+# Android SDK path of this PC
+local.properties

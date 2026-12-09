@@ -1,11 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Runtime.Serialization;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Trackster.Model
 {
@@ -16,7 +10,9 @@ namespace Trackster.Model
         public string title { get; set; }
         public string description { get; set; }
         public DateTime release_date { get; set; }
-        public string status { get; set; }
+        [ForeignKey("media_status_id")]
+        public virtual MediaStatuses? media_status { get; set; }
+        public int media_status_id { get; set; }
         public float rating { get; set; }
         public string? picture { get; set; }
         public string? backdrop { get; set; }
@@ -28,8 +24,11 @@ namespace Trackster.Model
         [ForeignKey("streaming_service_id")]
         public virtual StreamingServices streaming_service { get; set; }
         public int streaming_service_id { get; set; }
-        public string trailerUrl { get; set; }
-        public bool? state { get; set; }
-        public string? state_machine { get; set; }
+        public string? trailerUrl { get; set; }
+        [MaxLength(20)]
+        public string state_machine { get; set; } = "draft";
+
+        public bool is_deleted { get; set; }
+        public DateTime? deleted_at { get; set; }
     }
 }

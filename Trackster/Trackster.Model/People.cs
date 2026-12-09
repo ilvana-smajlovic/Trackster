@@ -1,11 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Trackster.Model
 {
@@ -18,6 +12,12 @@ namespace Trackster.Model
         public DateTime birthday { get; set; }
         public string biography { get; set; }
         public string? picture { get; set; }
-        public string gender { get; set; }
+        [ForeignKey("gender_id")]
+        public virtual Genders? gender { get; set; }
+        public int gender_id { get; set; }
+
+        // Soft delete, like Media: hidden from cast lists and searches until an admin restores the person
+        public bool is_deleted { get; set; }
+        public DateTime? deleted_at { get; set; }
     }
 }

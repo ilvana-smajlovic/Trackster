@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Real phone on the same Wi-Fi: the API at this PC's LAN IP, which
+      // changes between networks (check with ipconfig)
+      "name": "Mobile (phone)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "UI/trackster_mobile",
+      "program": "lib/main.dart",
+      "args": ["--dart-define=API_BASE_URL=http://192.168.1.12:7023"]
+    },
+    {
+      // Android emulator: 10.0.2.2 is the PC as seen from the emulator
+      "name": "Mobile (emulator)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "UI/trackster_mobile",
+      "program": "lib/main.dart",
+      "args": ["--dart-define=API_BASE_URL=http://10.0.2.2:7023"]
+    },
+    {
+      "name": "Desktop (admin)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "UI/trackster_desktop",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "args": ["--dart-define=API_BASE_URL=http://localhost:7023"]
+    }
+  ]
+}

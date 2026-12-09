@@ -1,0 +1,139 @@
+# Everything the backend needs, from this folder:
+#   copy .env.example .env      (once; every setting lives in .env)
+#   docker compose up -d --build
+# - api:       the REST API for the desktop and mobile apps (port API_PORT, 7023)
+# - mailer:    the auxiliary service; sends the emails the API puts on RabbitMQ
+# - rabbitmq:  the message broker between the two (management page http://localhost:15672)
+# - sqlserver: the database; the API creates and seeds it on first start
+# - mailpit:   a local mail server; read the emails at http://localhost:8025
+# The api and mailer get all their settings from .env (env_file). The only
+# values set here are the addresses that differ inside Docker's network
+# (service names instead of localhost), built from .env values.
+
+name: trackster
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    environment:
+      ACCEPT_EULA: "Y"
+      # Free for development and testing; unlike Express it doesn't create
+      # databases with AUTO_CLOSE, which made the database unavailable under low memory
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    ports:
+      # 1434 on the PC, so it doesn't clash with a local SQL Server
+      - "1434:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - trackster
+
+  rabbitmq:
+    image: rabbitmq:3.13.7-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RabbitMQ__Username:?Set RabbitMQ__Username in .env}
+      RABBITMQ_DEFAULT_PASS: ${RabbitMQ__Password:?Set RabbitMQ__Password in .env}
+    ports:
+      # RabbitMQ__Port: how the API and mailer reach it when they run outside Docker
+      - "${RabbitMQ__Port:?Set RabbitMQ__Port in .env}:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      # The ping is slow on a PC short on memory
+      timeout: 20s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - trackster
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "8025:8025"
+      # SMTP, for the mailer when it runs outside Docker (Smtp__Host=localhost)
+      - "1025:1025"
+    restart: unless-stopped
+    networks:
+      - trackster
+
+  api:
+    build:
+      context: .
+      dockerfile: Trackster.API/Dockerfile
+    image: trackster-api:1.0
+    env_file: .env
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      Database__Server: sqlserver,1433
+      Database__User: sa
+      Database__Password: ${MSSQL_SA_PASSWORD}
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Port: "5672"
+      # Firebase__CredentialsPath in .env is a path on the PC, which the
+      # container can't read, so push notifications are off in Docker
+      Firebase__CredentialsPath: ""
+    ports:
+      - "${API_PORT:?Set API_PORT in .env}:8080"
+    volumes:
+      - api-logs:/app/logs
+      - api-media-images:/app/media_images
+      - api-profile-pictures:/app/profile_pictures
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      # The API connects when it first sends an email, and the mailer retries until RabbitMQ is up
+      rabbitmq:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - trackster
+
+  mailer:
+    build:
+      context: .
+      dockerfile: Trackster.Mailer/Dockerfile
+    image: trackster-mailer:1.0
+    env_file: .env
+    environment:
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Port: "5672"
+      # In Docker every email goes to Mailpit, whatever SMTP server .env names
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      Smtp__UseSsl: "false"
+      Smtp__Username: ""
+      Smtp__Password: ""
+    volumes:
+      - mailer-logs:/app/logs
+    depends_on:
+      # The API connects when it first sends an email, and the mailer retries until RabbitMQ is up
+      rabbitmq:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - trackster
+
+networks:
+  trackster:
+
+volumes:
+  sqlserver-data:
+  rabbitmq-data:
+  api-logs:
+  api-media-images:
+  api-profile-pictures:
+  mailer-logs:

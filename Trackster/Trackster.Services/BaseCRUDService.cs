@@ -1,9 +1,5 @@
 ﻿using MapsterMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Trackster.Model;
 using Trackster.Model.SearchObjects;
 using Trackster.Repository;
 
@@ -15,39 +11,38 @@ namespace Trackster.Services
         {
         }
 
-        public virtual TModel Insert(TInsert request)
+        public virtual async Task<TModel> Insert(TInsert request)
         {
-
-
             TModel entity = Mapper.Map<TModel>(request);
-
-            BeforeInsert(request, entity);
+            await BeforeInsert(request, entity);
 
             Context.Add(entity);
-            Context.SaveChanges();
-
-
-            return Mapper.Map<TModel>(entity);
+            await Context.SaveChangesAsync();
+            return entity;
         }
 
-        public virtual void BeforeInsert(TInsert request, TModel entity) { }
+        public virtual Task BeforeInsert(TInsert request, TModel entity) => Task.CompletedTask;
 
-        public virtual TModel Update(int id, TUpdate request)
+        public virtual async Task<TModel> Update(int id, TUpdate request)
         {
-            var set = Context.Set<TModel>();
-
-            var entity = set.Find(id);
+            var entity = await Context.Set<TModel>().FindAsync(id)
+                ?? throw new NotFoundException("Record not found");
 
             Mapper.Map(request, entity);
+            await BeforeUpdate(request, entity);
 
-            BeforeUpdate(request, entity);
-            
-            Context.SaveChanges();
-
-            return Mapper.Map<TModel>(entity);
+            await Context.SaveChangesAsync();
+            return entity;
         }
 
-        public virtual void BeforeUpdate(TUpdate request, TModel entity) { }
+        public virtual Task BeforeUpdate(TUpdate request, TModel entity) => Task.CompletedTask;
 
+        public virtual async Task<TModel> Delete(int id)
+        {
+            var entity = await Context.Set<TModel>().FindAsync(id) ?? throw new NotFoundException("Record not found");
+            Context.Remove(entity);
+            await Context.SaveChangesAsync();
+            return entity;
+        }
     }
 }

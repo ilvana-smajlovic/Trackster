@@ -8,10 +8,17 @@ part 'user_favorites.g.dart';
 class UserFavorite {
   int? favorite_id;
   User? user;
+  int? user_id;
   Media? media;
   DateTime? added_at;
 
-  UserFavorite({this.favorite_id, this.user, this.media, this.added_at});
+  UserFavorite({
+    this.favorite_id,
+    this.user,
+    this.user_id,
+    this.media,
+    this.added_at,
+  });
 
   factory UserFavorite.fromJson(Map<String, dynamic> json) =>
       _$UserFavoriteFromJson(json);

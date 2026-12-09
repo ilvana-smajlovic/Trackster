@@ -1,19 +1,15 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Trackster.Model;
+using Trackster.Model.Dtos;
 using Trackster.Model.Requests;
-using Trackster.Model;
-using Trackster.Services;
 using Trackster.Model.SearchObjects;
+using Trackster.Services;
 
 namespace Trackster.API.Controllers
 {
-    [ApiController]
-    [Route("[controller]/[action]")]
-    public class TVShowController : BaseCRUDController<TVShows, NameSearchObject, TVShowInsertRequest, TVShowUpdateRequest>
+    public class TVShowController : BaseCRUDController<TVShows, TVShowDto, TVShowSearchObject, TVShowInsertRequest, TVShowUpdateRequest>
     {
-        protected ITVShowService _service;
         public TVShowController(ITVShowService service) : base(service)
         {
         }
-
     }
 }

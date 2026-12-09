@@ -1,99 +1,102 @@
+import 'package:trackster_mobile/models/constants.dart';
+
 import 'dart:convert';
-import 'package:flutter/cupertino.dart';
-import 'package:provider/provider.dart';
+
 import 'package:trackster_mobile/models/movie_watchlist.dart';
 import 'package:trackster_mobile/providers/base_provider.dart';
 import 'package:trackster_mobile/providers/auth_provider.dart';
 import 'package:http/http.dart' as http;
-import 'package:trackster_mobile/providers/movie_provider.dart';
-
-import '../models/movie.dart';
-import '../models/user.dart';
-
+import 'package:trackster_mobile/models/add_result_enum.dart';
 
 class WatchlistMovieProvider extends BaseProvider<MovieWatchlist> {
-  List<MovieWatchlist> favorites = [];
+  List<MovieWatchlist> movies = [];
   bool _isLoading = false;
 
   bool get isLoading => _isLoading;
 
-  MovieWatchlist? _selectedMovies;
-
-  MovieWatchlist? get selectedMovies => _selectedMovies;
-
-  WatchlistMovieProvider() : super("MovieWatchlist");
+  WatchlistMovieProvider() : super("WatchlistMovie");
 
   @override
   MovieWatchlist fromJson(data) {
     return MovieWatchlist.fromJson(data);
   }
 
-  // Fetch all media with the correct sub-route
   Future<List<MovieWatchlist>> getAllWatchlistMovies() async {
     _isLoading = true;
-    notifyListeners(); // Notify listeners to trigger UI update (loading state)
-
+    notifyListeners();
+    String username = AuthProvider.username ?? "";
     try {
-      var result = await getAll(subRoute: "WatchlistMovie/GetList");
-      favorites = result; // Store fetched media items
-      _isLoading = false; // Set loading to false after data is fetched
-      notifyListeners(); // Notify listeners again to update the UI
-      return result;
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow; // Re-throw error if fetching fails
-    }
-  }
-
-  Future<List<MovieWatchlist>> getMoviesByWatchState(String state) async {
-    _isLoading = true;
-    notifyListeners(); // Notify listeners to trigger UI update (loading state)
-
-    try {
-      var result = await getAll(subRoute: "WatchlistMovie/GetList");
-      favorites = result; // Store fetched media items
-      _isLoading = false; // Set loading to false after data is fetched
-      notifyListeners(); // Notify listeners again to update the UI
-      return result;
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow; // Re-throw error if fetching fails
-    }
-  }
-
-  Future<void> addToWatchlist(BuildContext context, int? media_id) async {
-    final movieProvider = Provider.of<MovieProvider>(context, listen: false);
-    List<Movie> movies = await movieProvider.getAllMovies();
-
-    Movie? selectedMovie = movies.firstWhere(
-            (movie) => movie.movie_id == media_id);
-    print("movie in prov: $selectedMovie");
-    User user = AuthProvider.user!;
-
-    final newMovie = {
-      "user_id": user.user_id,
-      "movie_id": selectedMovie.movie_id,
-      "watch_state": "Planning",
-      "rating": 0
-    };
-    print("request before sent: $newMovie");
-    await insert("WatchlistMovie/Insert", newMovie);
-  }
-
-  Future<Map<String, String>> getHeaders() async {
-    final headers = {
-      'Content-Type': 'application/json',
-    };
-
-    if (AuthProvider.username != null && AuthProvider.password != null) {
-      final credentials = base64Encode(
-        utf8.encode('${AuthProvider.username}:${AuthProvider.password}'),
+      var queryParams = {'username': username};
+      var result = await getAll(
+        subRoute: "$endpoint/GetList",
+        queryParams: queryParams,
       );
-      headers['Authorization'] = 'Basic $credentials';
+      movies = result;
+      _isLoading = false;
+      notifyListeners();
+      return result;
+    } catch (e) {
+      _isLoading = false;
+      notifyListeners();
+      rethrow;
     }
+  }
 
-    return headers;
+  // Movies can only be planned or finished, never "Watching"
+  static const watchStates = [WatchStates.planning, WatchStates.finished];
+
+  Future<AddResult> addToWatchlist(int movieId) async {
+    try {
+      // Always refetch so the duplicate check uses the current user's list
+      await getAllWatchlistMovies();
+
+      final alreadyAdded = movies.any((m) => m.movie_id == movieId);
+
+      if (alreadyAdded) {
+        return AddResult.alreadyExists;
+      }
+
+      final newMovie = {
+        "movie_id": movieId,
+        "watch_state": WatchStates.planning,
+      };
+
+      await insert("$endpoint/Insert", newMovie);
+
+      await getAllWatchlistMovies();
+
+      notifyListeners();
+
+      return AddResult.added;
+    } catch (e) {
+      return AddResult.error;
+    }
+  }
+
+  Future<void> changeState(int watchlistId, String watchState) async {
+    final response = await http.put(
+      Uri.parse("$baseUrl$endpoint/ChangeState/$watchlistId"),
+      headers: createHeaders(),
+      body: jsonEncode({'watch_state': watchState}),
+    );
+    isValidResponse(response);
+
+    for (final movie in movies) {
+      if (movie.watclist_movie_id == watchlistId) {
+        movie.watch_state = watchState;
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> removeFromWatchlist(int watchlistId) async {
+    final response = await http.delete(
+      Uri.parse("$baseUrl$endpoint/Remove/$watchlistId"),
+      headers: createHeaders(),
+    );
+    isValidResponse(response);
+
+    movies.removeWhere((m) => m.watclist_movie_id == watchlistId);
+    notifyListeners();
   }
 }

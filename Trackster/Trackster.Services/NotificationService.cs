@@ -1,127 +1,162 @@
-﻿using Azure.Core;
-using MapsterMapper;
-using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Microsoft.EntityFrameworkCore;
 using Trackster.Model;
-using Trackster.Model.Requests;
 using Trackster.Model.SearchObjects;
 using Trackster.Repository;
 
 namespace Trackster.Services
 {
-    public class NotificationService : BaseCRUDService<Notifications, NotificationSearchObject, NotificationInsertRequest, NotificationUpdateRequest>, INotificationService
+    public class NotificationService : INotificationService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
+        private const int MaxTokenLength = 450;
+        private static readonly HashSet<string> SupportedLanguages = new() { "en", "bs" };
 
-        public NotificationService(TracksterContext context, IMapper mapper) : base(context, mapper)
+        private readonly TracksterContext _context;
+
+        public NotificationService(TracksterContext context)
         {
-            Context = context;
-            Mapper = mapper;
+            _context = context;
         }
 
-        public virtual PagedResult<Notifications> GetList(NotificationSearchObject searchObject)
+        public Task<PagedResult<Notifications>> GetMine(string? username, BaseSearchObject search)
         {
-            List<Notifications> result = new List<Notifications>();
-
-            var query = Context.Notifications.AsQueryable();
-
-            if (searchObject?.user_id != null)
-            {
-                query = query.Where(x => x.user_id == searchObject.user_id);
-            }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.title))
-            {
-                query = query.Where(x => x.title.StartsWith(searchObject.title));
-            }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.message))
-            {
-                query = query.Where(x => x.message.StartsWith(searchObject.message));
-            }
-
-            if (!string.IsNullOrWhiteSpace(searchObject?.notification_type))
-            {
-                query = query.Where(x => x.notification_type.StartsWith(searchObject.notification_type));
-            }
-
-            if (searchObject?.isSent == true)
-            {
-                query = query.Where(x => x.isSent == searchObject.isSent);
-            }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
-            {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
-            }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<Notifications> response = new PagedResult<Notifications>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            return _context.Notifications
+                .Include(x => x.notification_type)
+                .Where(x => x.user.username == username && x.in_app)
+                .OrderByDescending(x => x.scheduled_time)
+                .ThenByDescending(x => x.notification_id)
+                .ToPagedAsync(search);
         }
 
-        public Notifications Insert(NotificationInsertRequest request)
+        // Polled by the app every 30 seconds, so a single count query
+        public Task<int> GetUnreadCount(string? username)
         {
-            Notifications notification = new Notifications();
-            Mapper.Map(request, notification);
-
-            Context.Notifications.Add(notification);
-            Context.SaveChanges();
-
-            return notification;
+            return _context.Notifications.CountAsync(x => x.user.username == username && x.in_app && !x.is_read);
         }
 
-        public Notifications GetById(int id)
+        public async Task MarkRead(string? username, int notificationId)
         {
-            var notification = Context.Notifications.Where(m => m.notification_id == id).FirstOrDefault();
-            if (notification == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-            return notification;
+            await _context.Notifications
+                .Where(x => x.notification_id == notificationId && x.user.username == username)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.is_read, true));
         }
 
-        public Notifications Update(NotificationUpdateRequest request)
+        public async Task MarkUnread(string? username, int notificationId)
         {
-            var notification = Context.Notifications.Find(request.notification_id);
-            if (notification == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-
-            Mapper.Map(request, notification);
-            Context.Notifications.Update(notification);
-            Context.SaveChanges();
-
-            return notification;
+            await _context.Notifications
+                .Where(x => x.notification_id == notificationId && x.user.username == username)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.is_read, false));
         }
 
-        public Notifications Delete(int id)
+        public async Task MarkAllRead(string? username)
         {
-            var notification = Context.Notifications.Find(id);
-            if (notification == null)
+            await _context.Notifications
+                .Where(x => x.user.username == username && !x.is_read)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.is_read, true));
+        }
+
+        // One entry per notification type, so not paged
+        public async Task<List<NotificationSettingItem>> GetSettings(string? username)
+        {
+            var user = await GetLoggedInUser(username);
+            var saved = await _context.NotificationSettings
+                .Where(x => x.user_id == user.user_id)
+                .ToDictionaryAsync(x => x.notification_type_id);
+
+            return NotificationTypes.All.Select(type =>
             {
-                throw new Exception("Ne postoji id");
+                var typeId = NotificationTypes.IdOf(type);
+                saved.TryGetValue(typeId, out var setting);
+                return new NotificationSettingItem
+                {
+                    notification_type_id = typeId,
+                    code = type,
+                    push_enabled = setting?.push_enabled ?? NotificationTypes.DefaultPush(type),
+                    email_enabled = NotificationTypes.IsEmailRequired(type) || (setting?.email_enabled ?? NotificationTypes.DefaultEmail(type)),
+                    email_required = NotificationTypes.IsEmailRequired(type)
+                };
+            }).ToList();
+        }
+
+        public async Task<List<NotificationSettingItem>> UpdateSettings(string? username, List<NotificationSettingItem> settings)
+        {
+            var user = await GetLoggedInUser(username);
+            var saved = await _context.NotificationSettings
+                .Where(x => x.user_id == user.user_id)
+                .ToDictionaryAsync(x => x.notification_type_id);
+
+            foreach (var item in settings ?? new List<NotificationSettingItem>())
+            {
+                if (item.notification_type_id < 1 || item.notification_type_id > NotificationTypes.All.Count)
+                {
+                    throw new UserException("Unknown notification type");
+                }
+                var type = NotificationTypes.All[item.notification_type_id - 1];
+
+                if (!saved.TryGetValue(item.notification_type_id, out var setting))
+                {
+                    setting = new NotificationSettings
+                    {
+                        user_id = user.user_id,
+                        notification_type_id = item.notification_type_id
+                    };
+                    _context.NotificationSettings.Add(setting);
+                    saved[item.notification_type_id] = setting;
+                }
+
+                setting.push_enabled = item.push_enabled;
+                // Required emails stay on whatever the app sends
+                setting.email_enabled = item.email_enabled || NotificationTypes.IsEmailRequired(type);
             }
 
-            Context.Notifications.Remove(notification);
-            Context.SaveChanges();
-            return notification;
+            await _context.SaveChangesAsync();
+            return await GetSettings(username);
+        }
+
+        public async Task RegisterDevice(string? username, string token)
+        {
+            var user = await GetLoggedInUser(username);
+            token = token?.Trim() ?? "";
+            if (token.Length == 0 || token.Length > MaxTokenLength)
+            {
+                throw new UserException("Device token is not valid");
+            }
+
+            // The same phone may have been used by someone else before
+            var device = await _context.DeviceTokens.FirstOrDefaultAsync(x => x.token == token);
+            if (device == null)
+            {
+                device = new DeviceTokens { token = token };
+                _context.DeviceTokens.Add(device);
+            }
+
+            device.user_id = user.user_id;
+            device.updated_at = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task UnregisterDevice(string? username, string token)
+        {
+            await _context.DeviceTokens
+                .Where(x => x.token == token && x.user.username == username)
+                .ExecuteDeleteAsync();
+        }
+
+        public async Task SetLanguage(string? username, string language)
+        {
+            var user = await GetLoggedInUser(username);
+            if (!SupportedLanguages.Contains(language))
+            {
+                throw new UserException("Language is not supported");
+            }
+
+            user.language = language;
+            await _context.SaveChangesAsync();
+        }
+
+        private async Task<Users> GetLoggedInUser(string? username)
+        {
+            return await _context.Users.FirstOrDefaultAsync(u => u.username == username)
+                ?? throw new NotFoundException("User not found");
         }
     }
 }

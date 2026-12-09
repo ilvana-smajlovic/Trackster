@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DotNetEnv" Version="3.2.0" />
+    <PackageReference Include="EasyNetQ" Version="7.8.0" />
+    <PackageReference Include="MailKit" Version="4.8.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Trackster.Model\Trackster.Model.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The API's file logger, shared so both services write logs the same way -->
+    <Compile Include="..\Trackster.API\Logging\FileLoggerProvider.cs" Link="Logging\FileLoggerProvider.cs" />
+    <!-- Loads Trackster/.env, the one place settings are kept -->
+    <Compile Include="..\Trackster.API\Configuration\EnvSettings.cs" Link="Configuration\EnvSettings.cs" />
+  </ItemGroup>
+</Project>

@@ -1,15 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.ComponentModel.DataAnnotations;
 
 namespace Trackster.Model.Requests
 {
     public class GenreMediaInsertRequest
     {
+        [Range(1, int.MaxValue, ErrorMessage = "Title is required")]
         public int media_id { get; set; }
+        [Range(1, int.MaxValue, ErrorMessage = "Genre is required")]
         public int genre_id { get; set; }
     }
 }

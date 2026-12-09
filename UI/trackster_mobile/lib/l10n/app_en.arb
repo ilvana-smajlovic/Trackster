@@ -1,0 +1,559 @@
+{
+  "@@locale": "en",
+  "home": "Home",
+  "favorites": "Favorites",
+  "watchlist": "Watchlist",
+  "stats": "Stats",
+  "theaters": "Theaters",
+  "notifications": "Notifications",
+  "settings": "Settings",
+  "followers": "Followers",
+  "following": "Following",
+  "followerCount": "{count, plural, one{{count} follower} other{{count} followers}}",
+  "@followerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "followingCount": "{count} following",
+  "@followingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "login": "Login",
+  "username": "Username",
+  "password": "Password",
+  "invalidLogin": "Invalid username or password.",
+  "cannotConnect": "Unable to connect to the server. Please try again.",
+  "sessionExpired": "Your session has expired. Please log in again.",
+  "serverErrorSuffix": "The server ran into a problem; please try again later.",
+  "accountBanned": "This account has been banned.",
+  "search": "Search",
+  "noMedia": "No media items available.",
+  "untitled": "Untitled",
+  "trendingNow": "Trending now",
+  "comingSoon": "Coming soon",
+  "noUpcoming": "No upcoming titles announced yet.",
+  "forYou": "For you",
+  "noResults": "No results found",
+  "unknown": "Unknown",
+  "actorProfile": "Actor Profile",
+  "actorNotFound": "Actor not found",
+  "born": "Born: {date}",
+  "@born": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "biography": "Biography",
+  "noBiography": "No biography available.",
+  "noFavorites": "No favorites added yet!",
+  "alsoBy": "also by {names}",
+  "@alsoBy": {
+    "placeholders": {
+      "names": {
+        "type": "Object"
+      }
+    }
+  },
+  "followListError": "Couldn't load this list. Please try again.",
+  "noFollowers": "No followers yet!",
+  "notFollowingAnyone": "You're not following anyone yet!",
+  "failedToLoad": "Failed to load data: {error}",
+  "@failedToLoad": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "alreadyReviewed": "You have already reviewed this title.",
+  "reactionFailed": "Could not save your reaction.",
+  "mediaNotFound": "Media details not found.",
+  "addedToFavorites": "Added to favorites!",
+  "alreadyInFavorites": "Already in favorites!",
+  "favoritesFailed": "Failed to add to favorites.",
+  "addedToWatchlist": "Added to watchlist!",
+  "alreadyInWatchlist": "Already in watchlist!",
+  "watchlistAddFailed": "Failed to add to watchlist.",
+  "noDescription": "No description available.",
+  "unknownRole": "Unknown Role",
+  "castAndCrew": "Cast and Crew",
+  "moreLikeThis": "More like this",
+  "titlePlaceholder": "Title",
+  "reviews": "Reviews",
+  "sortTop": "Popular",
+  "sortRecent": "Most Recent",
+  "writeReview": "Write a review",
+  "noReviews": "No reviews yet. Be the first!",
+  "anonymous": "Anonymous",
+  "reviewBy": "By: {username}",
+  "@reviewBy": {
+    "placeholders": {
+      "username": {
+        "type": "Object"
+      }
+    }
+  },
+  "reviewSubmitted": "Review submitted. It will be public once an admin approves it.",
+  "reviewPending": "In review",
+  "reviewPendingNote": "Only you can see this until an admin approves it.",
+  "reviewRejected": "Rejected",
+  "reviewRejectedNote": "An admin rejected this review: {reason}. Only you can see it. Delete it to write a new one.",
+  "@reviewRejectedNote": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewAfterRelease": "You can review this once it's out, on {date}.",
+  "@reviewAfterRelease": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "showMoreReviews": "Show more reviews",
+  "reviewFailed": "Failed to submit review",
+  "yourRating": "Your rating",
+  "selectRating": "Select a rating to submit",
+  "leaveReview": "Leave a review",
+  "addComment": "Add comment",
+  "submit": "Submit",
+  "statsError": "Couldn't load your stats. Please try again.",
+  "statsEmpty": "Finish a movie or start a TV show to see your stats!",
+  "totalWatchTime": "Total time watching",
+  "topGenre": "Top Genre",
+  "topGenres": "Top {count} Genres",
+  "@topGenres": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "typeOfMedia": "Type of Media",
+  "movies": "Movies",
+  "tvShows": "TV Shows",
+  "days": "{count, plural, one{{count} day} other{{count} days}}",
+  "@days": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hours": "{count, plural, one{{count} hour} other{{count} hours}}",
+  "@hours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "yourWatchlist": "Your watchlist",
+  "watchlistItem": "Watchlist item",
+  "removedFromWatchlist": "Removed from watchlist",
+  "movedTo": "Moved to {state}",
+  "@movedTo": {
+    "placeholders": {
+      "state": {
+        "type": "Object"
+      }
+    }
+  },
+  "watchlistUpdateFailed": "Could not update your watchlist.",
+  "moveTo": "Move to",
+  "currentState": "current",
+  "removeFromWatchlist": "Remove from watchlist",
+  "removeFromWatchlistTitle": "Remove \"{title}\" from your watchlist?",
+  "@removeFromWatchlistTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFromWatchlistMessage": "Its watch status is lost. You can add it again later.",
+  "remove": "Remove",
+  "noMoviesInCategory": "No movies in this category!",
+  "noShowsInCategory": "No TV shows in this category!",
+  "unknownTitle": "Unknown Title",
+  "moveOrRemove": "Move or remove",
+  "statePlanning": "Planning",
+  "stateWatching": "Watching",
+  "stateFinished": "Finished",
+  "scanACode": "Scan a code",
+  "scanInstructions": "Point the camera at another user's code to follow them",
+  "nowFollowing": "You're now following {name}!",
+  "@nowFollowing": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "unfollow": "Unfollow",
+  "unfollowTitle": "Unfollow {name}?",
+  "@unfollowTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "unfollowMessage": "They won't be told. To follow them again, scan their code.",
+  "unfollowed": "You no longer follow {name}.",
+  "@unfollowed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "unfollowFailed": "Couldn't unfollow them. Try again.",
+  "alreadyFollow": "You already follow {name}.",
+  "@alreadyFollow": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "ownCode": "This is your own code.",
+  "notTracksterCode": "This isn't a Trackster code.",
+  "followFailed": "Couldn't follow this user. Please try again.",
+  "ok": "OK",
+  "allowCamera": "Allow camera access in your phone settings to scan codes.",
+  "cameraFailed": "Couldn't start the camera.",
+  "joined": "Joined {date}",
+  "@joined": {
+    "placeholders": {
+      "date": {
+        "type": "Object"
+      }
+    }
+  },
+  "userNotFound": "User not found",
+  "usernameValue": "Username: {value}",
+  "@usernameValue": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "emailValue": "Email: {value}",
+  "@emailValue": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "addStatus": "Add status",
+  "location": "Location",
+  "language": "Language",
+  "changePassword": "Change password",
+  "changeProfilePicture": "Change profile picture",
+  "changeUsername": "Change username",
+  "changeEmail": "Change email",
+  "changeStatus": "Change status",
+  "email": "Email",
+  "status": "Status",
+  "save": "Save",
+  "cancel": "Cancel",
+  "close": "Close",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "passwordRule": "At least 8 characters",
+  "repeatPassword": "Repeat new password",
+  "passwordChanged": "Password changed",
+  "pictureChanged": "Profile picture changed",
+  "allowNotifications": "Allow notifications",
+  "notificationsHint": "Shows notifications on this phone. Choose which ones below.",
+  "locationDenied": "Location access was not allowed.",
+  "locationServiceOff": "Location is turned off on your phone.",
+  "machineTranslated": "Machine-translated",
+  "notificationsDenied": "Notifications were not allowed.",
+  "openSettings": "Open settings",
+  "errorUsernameFormat": "Username must be 3-30 letters, numbers, dots, dashes or underscores.",
+  "errorUsernameTaken": "This username is already taken.",
+  "errorEmailInvalid": "Enter an email address in the format name@example.com.",
+  "errorEmailTaken": "This email is already in use.",
+  "errorStatusLong": "Status can be at most 150 characters.",
+  "errorCurrentPassword": "Current password is incorrect.",
+  "errorCurrentPasswordRequired": "Enter your current password.",
+  "errorUsernameRequired": "Enter your username.",
+  "errorPasswordRequired": "Enter your password.",
+  "fieldSaved": "{field} saved.",
+  "@fieldSaved": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "errorPasswordMatch": "Passwords don't match.",
+  "errorPasswordShort": "Password must be at least 8 characters.",
+  "errorPictureLarge": "Picture is too large (5 MB at most).",
+  "errorPictureType": "Picture must be a JPEG or PNG.",
+  "errorSaveFailed": "Couldn't save your changes. Please try again.",
+  "turnOn": "Turn on",
+  "myLocation": "My location",
+  "theatersLocationHint": "Turn on location to see theaters near you.",
+  "locationUnavailable": "Couldn't find your location. Check that location is on.",
+  "noTheatersFound": "No theaters found.",
+  "theaterSearchFailed": "Couldn't search for theaters. Please try again.",
+  "news": "News",
+  "noNews": "No news yet.",
+  "newsLoadFailed": "Couldn't load the news. Please try again.",
+  "readFullArticle": "Read full article",
+  "linkOpenFailed": "Couldn't open the link.",
+  "open": "Open",
+  "tryAgain": "Try again",
+  "push": "Push",
+  "noNotifications": "No notifications yet.",
+  "notificationsLoadFailed": "Couldn't load notifications. Please try again.",
+  "markAllRead": "Mark all as read",
+  "notificationSettingsFailed": "Couldn't load your notification settings.",
+  "phoneNotificationsOff": "Notifications are off on this phone, so the ones you turn on below only show in the app's Notifications screen.",
+  "notificationTypesHint": "Push notifications also show in the app's Notifications screen.",
+  "alwaysEmailed": "Always emailed",
+  "notifTypeNews": "News",
+  "notifTypeNewsHint": "A summary of new articles, at most every few hours",
+  "notifTypeNewFollower": "New followers",
+  "notifTypeNewFollowerHint": "When someone starts following you",
+  "notifTypeReviewLiked": "Likes on your reviews",
+  "notifTypeReviewLikedHint": "When someone likes one of your reviews",
+  "notifTypeReviewApproved": "Approved reviews",
+  "notifTypeReviewApprovedHint": "When your review is approved and becomes public",
+  "notifTypeReviewRejected": "Rejected reviews",
+  "notifTypeReviewRejectedHint": "When your review is removed for not following the guidelines",
+  "notifTypeWatchlistRelease": "Watchlist releases",
+  "notifTypeWatchlistReleaseHint": "When something on your watchlist comes out",
+  "notifTypePasswordChanged": "Password changes",
+  "notifTypePasswordChangedHint": "Always emailed, to keep your account safe",
+  "forgotPassword": "Forgot password?",
+  "forgotPasswordHint": "Enter your username or email and we'll email you a 6-digit code for choosing a new password.",
+  "usernameOrEmail": "Username or email",
+  "send": "Send",
+  "resetCodeSent": "If that account exists, a code is on its way to its email.",
+  "resetPasswordTitle": "New password",
+  "resetCodeHint": "Enter the 6-digit code we emailed to {account} and choose a new password. The code is valid for 15 minutes.",
+  "@resetCodeHint": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "resetCode": "Code from the email",
+  "setNewPassword": "Set new password",
+  "sendNewCode": "Send a new code",
+  "haveResetCode": "I already have a code",
+  "errorResetCodeFormat": "Enter the 6-digit code from the email.",
+  "errorResetCodeInvalid": "The code is wrong or has expired.",
+  "errorResetCodeTooManyTries": "Too many wrong codes. Send a new one.",
+  "passwordResetDone": "Password changed. Log in with your new password.",
+  "errorUsernameOrEmailRequired": "Enter your username or email.",
+  "next": "Next",
+  "signUp": "Sign up",
+  "createAccount": "Create account",
+  "noAccountSignUp": "Don't have an account? Sign up",
+  "haveAccountLogIn": "Already have an account? Log in",
+  "repeatPasswordSignUp": "Repeat password",
+  "orSeparator": "or",
+  "continueWithGoogle": "Continue with Google",
+  "googleNotConfigured": "Google sign-in isn't available right now.",
+  "googleSignInFailed": "Google sign-in failed. Please try again.",
+  "signUpFailed": "Couldn't create the account. Please try again.",
+  "watchTrailer": "Watch trailer",
+  "noTrailer": "No trailer available.",
+  "couldNotOpenLink": "Couldn't open the link.",
+  "watchOn": "Watch on",
+  "watchOnNone": "Not available to stream yet.",
+  "watchTypeFree": "Free",
+  "watchTypeAds": "With ads",
+  "watchTypeRent": "Rent",
+  "watchTypeBuy": "Buy",
+  "noSimilarTitles": "No similar titles yet.",
+  "reasonBecauseFavorited": "Because you added {title} to your favorites",
+  "@reasonBecauseFavorited": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonBecauseWatched": "Because you watched {title}",
+  "@reasonBecauseWatched": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonBecauseRated": "Because you rated {title} {rating}/10",
+  "@reasonBecauseRated": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "rating": {
+        "type": "int"
+      }
+    }
+  },
+  "reasonBecauseWatchlisted": "Because {title} is on your watchlist",
+  "@reasonBecauseWatchlisted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonSimilarUsers": "{count, plural, one{A user with taste like yours enjoyed this} other{{count} users with taste like yours enjoyed this}}",
+  "@reasonSimilarUsers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reasonTopGenre": "Because you mostly watch {genre}",
+  "@reasonTopGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonPopular": "Popular with Trackster users",
+  "forYouEmpty": "Nothing to recommend yet.",
+  "forYouLoadFailed": "Couldn't load your recommendations.",
+  "markAsRead": "Mark as read",
+  "markAsUnread": "Mark as unread",
+  "statusRead": "Read",
+  "statusUnread": "Unread",
+  "notificationActions": "Notification options",
+  "signOut": "Sign out",
+  "signOutTitle": "Sign out?",
+  "signOutMessage": "You'll need to log in again to use Trackster on this phone.",
+  "removeFromFavorites": "Remove from favorites",
+  "removedFromFavorites": "Removed from favorites",
+  "favoritesRemoveFailed": "Couldn't remove it from your favorites.",
+  "favoriteActions": "Favorite options",
+  "undo": "Undo",
+  "deleteReview": "Delete review",
+  "deleteReviewTitle": "Delete your review?",
+  "deleteReviewMessage": "It will be removed for good. You can write a new one afterwards.",
+  "delete": "Delete",
+  "reviewDeleted": "Review deleted",
+  "reviewDeleteFailed": "Couldn't delete your review.",
+  "reviewActions": "Review options",
+  "activity": "My activity",
+  "activityAll": "All",
+  "activitySearchHint": "Search by title",
+  "activityAddedToWatchlist": "Added to watchlist",
+  "activityWroteReview": "Wrote a review",
+  "activityAddedToFavorites": "Added to favorites",
+  "activityEmpty": "Nothing here yet. Titles you add to your watchlist or favorites, and reviews you write, show up here.",
+  "activityNoMatches": "Nothing matches your search.",
+  "activityLoadFailed": "Couldn't load your activity.",
+  "activityAddedOn": "Added on {date}",
+  "@activityAddedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "activityWrittenOn": "Written on {date}",
+  "@activityWrittenOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "activityStatus": "Status",
+  "reviewPublished": "Published",
+  "activityReactions": "Reactions",
+  "activityNoRating": "Not rated",
+  "activityFavoriteNote": "This title is on your favorites list.",
+  "openTitle": "Open title",
+  "movieType": "Movie",
+  "tvShowType": "TV show",
+  "similarReasonShares": "Shares {items}",
+  "@similarReasonShares": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "favouriteGenres": "Favourite genres",
+  "favouriteGenresHint": "Pick the genres you like. Your \"For you\" recommendations take them into account.",
+  "favouriteGenresSaved": "Favourite genres saved",
+  "favouriteGenresLimit": "Pick at most {max} genres.",
+  "@favouriteGenresLimit": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "favouriteGenresLoadFailed": "Couldn't load the genres.",
+  "favouriteGenresSaveFailed": "Couldn't save your favourite genres.",
+  "reasonPreferredGenre": "Because you like {genre}",
+  "@reasonPreferredGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "birthDate": "Birth date",
+  "birthDateValue": "Birth date: {value}",
+  "@birthDateValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "gender": "Gender",
+  "genderValue": "Gender: {value}",
+  "@genderValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "notSet": "not set",
+  "preferNotToSay": "Prefer not to say",
+  "clearBirthDate": "Remove birth date",
+  "genderFemale": "Female",
+  "genderMale": "Male",
+  "genderOther": "Other",
+  "profileSaveFailed": "Couldn't save your profile: {error}",
+  "@profileSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "gendersLoadFailed": "Couldn't load the list of genders."
+}

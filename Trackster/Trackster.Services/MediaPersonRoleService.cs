@@ -1,10 +1,5 @@
 ﻿using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Trackster.Model;
 using Trackster.Model.Requests;
 using Trackster.Model.SearchObjects;
@@ -12,105 +7,69 @@ using Trackster.Repository;
 
 namespace Trackster.Services
 {
-    public class MediaPersonRoleService : BaseCRUDService<MediaPersonCrewRole, MediaPersonRoleSearchObject, MediaPersonRoleInsertRequest,  MediaPersonRoleUpdateRequest>, IMediaPersonRoleService
+    public class MediaPersonRoleService : BaseCRUDService<MediaPersonCrewRole, MediaPersonRoleSearchObject, MediaPersonRoleInsertRequest, MediaPersonRoleUpdateRequest>, IMediaPersonRoleService
     {
-        public TracksterContext Context { get; set; }
-        public IMapper Mapper { get; set; }
-
         public MediaPersonRoleService(TracksterContext context, IMapper mapper) : base(context, mapper)
         {
-            Context = context;
-            Mapper = mapper;
         }
 
-        public virtual PagedResult<MediaPersonCrewRole> GetList(MediaPersonRoleSearchObject searchObject)
+        public override IQueryable<MediaPersonCrewRole> AddFilter(MediaPersonRoleSearchObject search, IQueryable<MediaPersonCrewRole> query)
         {
-            List<MediaPersonCrewRole> result = new List<MediaPersonCrewRole>();
-
-            var query = Context.MediaPersonRole.AsQueryable();
-
-            if (searchObject?.media_id != null)
-            {
-                query = query.Where(x => x.media_id == searchObject.media_id).Include(x => x.media);
-            }
-
-            if (searchObject?.person_id != null)
-            {
-                query = query.Where(x => x.person_id == searchObject.person_id).Include(x => x.person);
-            }
-
-            if (searchObject?.role_id != null)
-            {
-                query = query.Where(x => x.crew_role_id == searchObject.role_id).Include(x => x.crew_role);
-            }
-
-            int count = query.Count();
-
-
-            if (searchObject?.page.HasValue == true && searchObject?.page_size.HasValue == true)
-            {
-                query = query.Skip(searchObject.page.Value * searchObject.page_size.Value).Take(searchObject.page_size.Value);
-            }
-
-            var list = query.ToList();
-
-            var resultList = Mapper.Map(list, result);
-
-            PagedResult<MediaPersonCrewRole> response = new PagedResult<MediaPersonCrewRole>();
-
-            response.ResultList = resultList;
-            response.Count = count;
-
-            return response;
+            query = query.Include(x => x.person).Include(x => x.media).Include(x => x.crew_role);
+            if (search?.media_id != null) query = query.Where(x => x.media_id == search.media_id);
+            if (search?.person_id != null) query = query.Where(x => x.person_id == search.person_id);
+            if (search?.role_id != null) query = query.Where(x => x.crew_role_id == search.role_id);
+            return query.OrderBy(x => x.mediapersonrole_id);
         }
 
-        public MediaPersonCrewRole Insert(MediaPersonRoleInsertRequest request)
+        public override async Task<MediaPersonCrewRole> Insert(MediaPersonRoleInsertRequest request)
         {
-            MediaPersonCrewRole mpr = new MediaPersonCrewRole();
-            Mapper.Map(request, mpr);
-
-            Context.MediaPersonRole.Add(mpr);
-            Context.SaveChanges();
-
-            return mpr;
+            await CheckLink(request.media_id, request.person_id, request.crew_role_id, request.character_name, null);
+            return await base.Insert(request);
         }
 
-        public MediaPersonCrewRole GetById(int id)
+        public override Task BeforeUpdate(MediaPersonRoleUpdateRequest request, MediaPersonCrewRole entity)
         {
-            var mpr = Context.MediaPersonRole.Where(m => m.mediapersonrole_id == id).FirstOrDefault();
-            if (mpr == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
-            return mpr;
+            return CheckLink(request.media_id, request.person_id, request.crew_role_id, request.character_name, entity.mediapersonrole_id);
         }
 
-        public MediaPersonCrewRole Update(MediaPersonRoleUpdateRequest request)
+        // The title, person and role must exist, a person has each role on a title once
+        private async Task CheckLink(int mediaId, int personId, int crewRoleId, string? characterName, int? ownId)
         {
-            var mpr = Context.MediaPersonRole.Find(request.mediapersonrole_id);
-            if (mpr == null)
+            if (!await Context.Media.AnyAsync(m => m.media_id == mediaId))
             {
-                throw new Exception("Ne postoji id");
+                throw new UserException("Title not found");
             }
-
-            Mapper.Map(request, mpr);
-            Context.MediaPersonRole.Update(mpr);
-            Context.SaveChanges();
-
-            return mpr;
+            if (!await Context.People.AnyAsync(p => p.person_id == personId))
+            {
+                throw new UserException("Person not found");
+            }
+            var role = await Context.CrewRoles.FindAsync(crewRoleId)
+                ?? throw new UserException("Role not found");
+            if (!string.IsNullOrWhiteSpace(characterName)
+                && !string.Equals(role.crew_role_name, CrewRoleService.ActorRole, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new UserException("Only actors can have a character name");
+            }
+            if (await Context.MediaPersonRole.AnyAsync(r => r.media_id == mediaId && r.person_id == personId
+                && r.crew_role_id == crewRoleId && r.mediapersonrole_id != ownId))
+            {
+                throw new UserException("This person already has that role on the title");
+            }
         }
 
-        public MediaPersonCrewRole Delete(int id)
+        public override async Task<MediaPersonCrewRole> GetById(int id)
         {
-            var mpr = Context.MediaPersonRole.Find(id);
-            if (mpr == null)
-            {
-                throw new Exception("Ne postoji id");
-            }
+            return await Context.MediaPersonRole.FirstOrDefaultAsync(m => m.mediapersonrole_id == id)
+                ?? throw new NotFoundException("Role not found");
+        }
 
-            Context.MediaPersonRole.Remove(mpr);
-            Context.SaveChanges();
-            return mpr;
+        public override async Task<MediaPersonCrewRole> Delete(int id)
+        {
+            var role = await Context.MediaPersonRole.FindAsync(id) ?? throw new NotFoundException("Role not found");
+            Context.MediaPersonRole.Remove(role);
+            await Context.SaveChangesAsync();
+            return role;
         }
     }
 }

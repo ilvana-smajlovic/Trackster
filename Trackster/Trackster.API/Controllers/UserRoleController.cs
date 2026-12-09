@@ -1,14 +1,15 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Trackster.Model;
+using Trackster.Model.Dtos;
 using Trackster.Model.Requests;
-using Trackster.Model.SearchObjects;
 using Trackster.Services;
 
 namespace Trackster.API.Controllers
 {
-    public class UserRoleController : BaseCRUDController<UserRoles, UserRoleSearchObject, UserRoleInsertRequest, UserRoleUpdateRequest>
+    // Internal data no app shows regular users, so only admins can use it
+    [Authorize(Roles = Roles.Admin)]
+    public class UserRoleController : ReferenceDataController<UserRoles, UserRoleDto, UserRoleInsertRequest, UserRoleUpdateRequest>
     {
-        protected IUserRoleService _service;
         public UserRoleController(IUserRoleService service) : base(service)
         {
         }

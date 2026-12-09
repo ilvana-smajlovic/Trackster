@@ -1,125 +1,98 @@
-import 'package:flutter/material.dart';
+import 'package:trackster_mobile/l10n/l10n.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:trackster_mobile/models/movie_watchlist.dart';
+import 'package:trackster_mobile/media_screen.dart';
+import 'package:trackster_mobile/media_list_widgets.dart';
 import 'package:trackster_mobile/providers/watchlist_movie_provider.dart';
+import 'package:trackster_mobile/watchlist_actions.dart';
 
-class WatchlistMoviesScreen extends StatefulWidget {
-  @override
-  _WatchlistMoviesScreenState createState() => _WatchlistMoviesScreenState();
-}
+class WatchlistMovieWidget extends StatelessWidget {
+  final String selectedTab;
+  final Function(String) onTabChanged;
+  final List<MovieWatchlist> movies;
+  // Called after an item was moved or removed so the screen can refresh
+  final VoidCallback onItemChanged;
 
-class _WatchlistMoviesScreenState extends State<WatchlistMoviesScreen> {
-  String selectedTab = "Planning";
+  WatchlistMovieWidget({
+    super.key,
+    required this.selectedTab,
+    required this.onTabChanged,
+    required this.movies,
+    required this.onItemChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final watchlistProvider = Provider.of<WatchlistMovieProvider>(context);
-    final movies = watchlistProvider.getMoviesByWatchState(selectedTab);
+    final filteredMovies = movies
+        .where((movie) => movie.watch_state == selectedTab)
+        .toList();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF81689D), // Set the background color
-      appBar: AppBar(
-        title: Text('Your watchlists', style: TextStyle(color: Colors.white)),
-        backgroundColor: Color(0xFF81689D),
-      ),
-      body: Column(
-        children: [
-          // Tab bar for movie status
-          Container(
-            color: Color(0xFF81689D),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildTabButton(context, "Planning"),
-                _buildTabButton(context, "Watching"),
-                _buildTabButton(context, "Finished"),
-              ],
-            ),
-          ),
-
-          // Movie list
-          /*Expanded(
-            child: movies.isEmpty
-                ? Center(
-              child: Text(
-                'No movies in this category!',
-                style: TextStyle(fontSize: 18, color: Colors.grey),
-              ),
-            )
-                : ListView.builder(
-              itemCount: movies.length,
-              itemBuilder: (context, index) {
-                final movie = movies[index];
-                return Card(
-                  margin: EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                  color: Colors.deepPurple[50],
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+    return Column(
+      children: [
+        WatchStateChips(
+          states: WatchlistMovieProvider.watchStates,
+          selected: selectedTab,
+          onChanged: onTabChanged,
+        ),
+        Expanded(
+          child: filteredMovies.isEmpty
+              ? Center(
+                  child: Text(
+                    context.l10n.noMoviesInCategory,
+                    style: const TextStyle(color: Colors.white70, fontSize: 16),
                   ),
-                  child: ListTile(
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        movie.imageUrl,
-                        width: 50,
-                        height: 50,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    title: Text(
-                      movie.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.deepPurple,
-                      ),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${movie.year} • ${movie.runtime} min'),
-                        Row(
-                          children: [
-                            Icon(Icons.star, color: Colors.amber, size: 16),
-                            SizedBox(width: 4),
-                            Text(
-                              movie.rating.toString(),
-                              style: TextStyle(color: Colors.grey[700]),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),*/
-        ],
-      ),
+                )
+              : ListView.builder(
+                  itemCount: filteredMovies.length,
+                  itemBuilder: (context, index) {
+                    return _buildMovieCard(context, filteredMovies[index]);
+                  },
+                ),
+        ),
+      ],
     );
   }
 
-  Widget _buildTabButton(BuildContext context, String label) {
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          selectedTab = label;
-        });
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          color: selectedTab == label ? Colors.deepPurple : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.deepPurple),
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selectedTab == label ? Colors.white : Colors.deepPurple,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+  Widget _buildMovieCard(BuildContext context, MovieWatchlist movie) {
+    final media = movie.movie?.media;
+
+    return MediaListTile(
+      picture: media?.picture,
+      title: media?.title ?? context.l10n.unknownTitle,
+      details: [
+        media?.release_date?.year.toString() ?? '',
+        formatRuntime(movie.movie?.runtime),
+      ],
+      rating: media?.rating,
+      onTap: media?.media_id == null
+          ? null
+          : () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => MediaScreen(mediaId: media!.media_id!),
+                ),
+              );
+            },
+      trailing: IconButton(
+        icon: const Icon(Icons.more_vert, color: Colors.white),
+        tooltip: context.l10n.moveOrRemove,
+        onPressed: movie.watclist_movie_id == null
+            ? null
+            : () {
+                final provider = context.read<WatchlistMovieProvider>();
+                final id = movie.watclist_movie_id!;
+                manageWatchlistItem(
+                  context,
+                  media: media,
+                  states: WatchlistMovieProvider.watchStates,
+                  currentState: movie.watch_state,
+                  changeState: (state) => provider.changeState(id, state),
+                  remove: () => provider.removeFromWatchlist(id),
+                  onChanged: onItemChanged,
+                );
+              },
       ),
     );
   }

@@ -1,17 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace Trackster.Model.Requests
+﻿namespace Trackster.Model.Requests
 {
-    public class WatchlistMovieInsertRequest
+    public class WatchlistMovieInsertRequest : IWatchStateRequest
     {
         public int user_id { get; set; }
         public int movie_id { get; set; }
         public string watch_state { get; set; }
-        public int? rating { get; set; }
     }
 }

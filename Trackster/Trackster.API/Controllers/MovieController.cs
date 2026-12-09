@@ -1,19 +1,15 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Trackster.Model;
+using Trackster.Model.Dtos;
 using Trackster.Model.Requests;
-using Trackster.Model;
-using Trackster.Services;
 using Trackster.Model.SearchObjects;
+using Trackster.Services;
 
 namespace Trackster.API.Controllers
 {
-    [ApiController]
-    [Route("[controller]/[action]")]
-    public class MovieController : BaseCRUDController<Movies, NameSearchObject, MovieInsertRequest, MovieUpdateRequest>
+    public class MovieController : BaseCRUDController<Movies, MovieDto, MovieSearchObject, MovieInsertRequest, MovieUpdateRequest>
     {
-        protected IMovieService _service;
         public MovieController(IMovieService service) : base(service)
         {
         }
-
     }
 }

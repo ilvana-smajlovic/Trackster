@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using Mapster;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Trackster.Model;
 using Trackster.Model.SearchObjects;
@@ -6,10 +7,11 @@ using Trackster.Services;
 
 namespace Trackster.API.Controllers
 {
+    // Reading endpoints for one kind of record; lists are always paged (page, page_size up to 100)
     [ApiController]
     [Route("[controller]/[action]")]
     [Authorize]
-    public class BaseController<TModel, TSearch> : ControllerBase where TSearch : BaseSearchObject
+    public class BaseController<TModel, TDto, TSearch> : ControllerBase where TSearch : BaseSearchObject
     {
         protected IService<TModel, TSearch> _service;
 
@@ -19,15 +21,15 @@ namespace Trackster.API.Controllers
         }
 
         [HttpGet]
-        public virtual PagedResult<TModel> GetList([FromQuery] TSearch searchObject)
+        public virtual async Task<PagedResult<TDto>> GetList([FromQuery] TSearch searchObject)
         {
-            return _service.GetPaged(searchObject);
+            return (await _service.GetPaged(searchObject)).Adapt<PagedResult<TDto>>();
         }
 
         [HttpGet("{id}")]
-        public virtual TModel GetById(int id)
+        public virtual async Task<TDto> GetById(int id)
         {
-            return _service.GetById(id);
+            return (await _service.GetById(id)).Adapt<TDto>();
         }
     }
 }
