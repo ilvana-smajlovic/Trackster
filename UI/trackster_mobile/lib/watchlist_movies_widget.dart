@@ -16,15 +16,16 @@ class _WatchlistMoviesScreenState extends State<WatchlistMoviesScreen> {
     final movies = watchlistProvider.getMoviesByWatchState(selectedTab);
 
     return Scaffold(
+      backgroundColor: const Color(0xFF81689D), // Set the background color
       appBar: AppBar(
-        title: Text('Your watchlist', style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.deepPurple,
+        title: Text('Your watchlists', style: TextStyle(color: Colors.white)),
+        backgroundColor: Color(0xFF81689D),
       ),
       body: Column(
         children: [
           // Tab bar for movie status
           Container(
-            color: Colors.deepPurple[50],
+            color: Color(0xFF81689D),
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
